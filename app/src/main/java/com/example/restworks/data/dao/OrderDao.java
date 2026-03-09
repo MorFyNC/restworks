@@ -15,6 +15,35 @@ import java.util.List;
 @Dao
 public interface OrderDao {
 
+    @Query("SELECT COUNT(*) FROM orders WHERE created_at BETWEEN :startDate AND :endDate")
+    int getOrdersCountForPeriodSync(Date startDate, Date endDate);
+
+    @Query("SELECT COUNT(*) FROM orders WHERE created_at BETWEEN :startDate AND :endDate AND status = 'closed'")
+    int getPaidOrdersCountForPeriodSync(Date startDate, Date endDate);
+
+    @Query("SELECT SUM(total_amount) FROM orders WHERE created_at BETWEEN :startDate AND :endDate AND status = 'closed'")
+    double getRevenueForPeriodSync(Date startDate, Date endDate);
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'active'")
+    int getActiveOrdersCountSync();
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'draft'")
+    int getDraftOrdersCountSync();
+
+    @Query("SELECT COUNT(*) FROM orders")
+    int getTotalOrdersCountSync();
+    @Query("SELECT COUNT(*) FROM orders WHERE created_at BETWEEN :startDate AND :endDate")
+    LiveData<Integer> getOrdersCountForPeriod(Date startDate, Date endDate);
+
+    @Query("SELECT COUNT(*) FROM orders WHERE created_at BETWEEN :startDate AND :endDate AND status = 'closed'")
+    LiveData<Integer> getPaidOrdersCountForPeriod(Date startDate, Date endDate);
+
+    @Query("SELECT COUNT(*) FROM orders")
+    LiveData<Integer> getTotalOrdersCount();
+
+    @Query("SELECT COUNT(*) FROM orders WHERE status = 'draft'")
+    LiveData<Integer> getDraftOrdersCount();
+
     // Получение всех заказов
     @Query("SELECT * FROM orders ORDER BY created_at DESC")
     LiveData<List<Order>> getAllOrders();

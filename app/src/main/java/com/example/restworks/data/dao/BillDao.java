@@ -12,6 +12,8 @@ import java.util.List;
 
 @Dao
 public interface BillDao {
+    @Query("SELECT COALESCE(SUM(final_amount), 0) FROM bills WHERE payment_status = 'paid' AND paid_at BETWEEN :startDate AND :endDate")
+    double getRevenueForPeriodSync(Date startDate, Date endDate);
 
     // Получение счета по ID
     @Query("SELECT * FROM bills WHERE id = :billId")

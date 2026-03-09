@@ -48,7 +48,6 @@ public class LoginActivity extends AppCompatActivity {
         initViews();
         setupViewModel();
         setupListeners();
-
         // Проверяем, не залогинен ли уже пользователь
         checkIfAlreadyLoggedIn();
 

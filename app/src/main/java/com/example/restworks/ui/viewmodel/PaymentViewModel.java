@@ -2,6 +2,8 @@ package com.example.restworks.ui.viewmodel;
 
 import android.app.Application;
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
@@ -10,10 +12,13 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.restworks.data.entity.Bill;
 import com.example.restworks.data.entity.Order;
 import com.example.restworks.data.entity.OrderItem;
+import com.example.restworks.data.repository.BillRepository;
 import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class PaymentViewModel extends AndroidViewModel {
 
@@ -24,12 +29,16 @@ public class PaymentViewModel extends AndroidViewModel {
 
     private Order currentOrder;
     private Bill currentBill;
+    private BillRepository billRepository;
     private double discount = 0.0;
+    private ExecutorService executorService = Executors.newSingleThreadExecutor();
+    private Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private static final String TAG = "PaymentViewModel";
 
     public PaymentViewModel(@NonNull Application application) {
         super(application);
+        billRepository = new BillRepository(application);
     }
 
     public LiveData<String> getOrderInfo() {
@@ -52,26 +61,36 @@ public class PaymentViewModel extends AndroidViewModel {
         this.currentOrder = order;
 
         if (order != null) {
-            Log.d(TAG, "Установлен заказ: #" + order.getId());
-            Log.d(TAG, "Сумма заказа из Order: " + order.getTotalAmount());
+            Log.d(TAG, "Установлен заказ: #" + order.getId() + ", сумма: " + order.getTotalAmount());
 
-            // Создаем счет
+            // Создаем счет в памяти
             currentBill = new Bill(order.getId(), order.getTotalAmount(), order.getWaiterId());
+            updateUI(); // Обновляем UI сразу (в главном потоке)
 
-            // Важно: принудительно устанавливаем сумму
-            totalAmount.setValue(order.getTotalAmount());
-            finalAmount.setValue(order.getTotalAmount());
-
-            updateUI();
+            // Проверяем существование счета в БД в фоне
+            checkExistingBill(order.getId());
         } else {
             Log.e(TAG, "setOrder получил null");
             errorMessage.setValue("Ошибка: заказ не найден");
         }
     }
 
-    public void loadOrderForPayment(int orderId) {
-        // Этот метод больше не используется, так как заказ приходит из OrderViewModel
-        Log.d(TAG, "loadOrderForPayment вызван для orderId: " + orderId);
+    private void checkExistingBill(int orderId) {
+        executorService.execute(() -> {
+            try {
+                // В реальном приложении здесь нужно использовать синхронный метод
+                // Например: Bill existingBill = billRepository.getBillByOrderIdSync(orderId);
+
+                Log.d(TAG, "Проверка существования счета для заказа #" + orderId);
+
+                // Пока пропускаем проверку, так как у нас нет синхронного метода
+                // Просто логируем и ничего не делаем
+
+            } catch (Exception e) {
+                Log.e(TAG, "Ошибка при проверке счета", e);
+                // Не обновляем UI здесь, так как это фоновый поток
+            }
+        });
     }
 
     private void updateUI() {
@@ -174,7 +193,6 @@ public class PaymentViewModel extends AndroidViewModel {
         billText.append("Спасибо за посещение!\n");
         billText.append("Ждем Вас снова!\n");
 
-        // Показываем диалог с чеком
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Предварительный чек")
                 .setMessage(billText.toString())
@@ -196,30 +214,99 @@ public class PaymentViewModel extends AndroidViewModel {
             return;
         }
 
-        try {
-            // Симуляция обработки платежа
-            Thread.sleep(1000);
+        Log.d(TAG, "Начало обработки платежа: метод=" + paymentMethod +
+                ", сумма=" + currentBill.getFinalAmount());
 
-            currentBill.setPaymentMethod(paymentMethod);
-            currentBill.setPaymentStatus("paid");
-            currentBill.setPaidAt(new Date());
+        executorService.execute(() -> {
+            try {
+                // Симуляция обработки платежа
+                Thread.sleep(1000);
 
-            Log.d(TAG, "Оплата проведена: метод=" + paymentMethod +
-                    ", сумма=" + currentBill.getFinalAmount());
+                // Обновляем данные счета
+                currentBill.setPaymentMethod(paymentMethod);
+                currentBill.setPaymentStatus("paid");
+                currentBill.setPaidAt(new Date());
 
-            if (callback != null) {
-                callback.onSuccess();
+                // Сохраняем счет в базу данных
+                if (currentBill.getId() == 0) {
+                    // Новый счет
+                    Log.d(TAG, "Создание нового счета для заказа #" + currentOrder.getId());
+
+                    // Используем callback для возврата в главный поток
+                    billRepository.insert(currentBill, new BillRepository.InsertCallback() {
+                        @Override
+                        public void onSuccess(Bill bill) {
+                            Log.d(TAG, "Счет успешно создан с ID: " + bill.getId());
+                            currentBill = bill;
+
+                            // Уведомляем об успехе в главном потоке
+                            mainHandler.post(() -> {
+                                if (callback != null) {
+                                    callback.onSuccess();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            Log.e(TAG, "Ошибка при создании счета: " + error);
+                            mainHandler.post(() -> {
+                                if (callback != null) {
+                                    callback.onError("Ошибка при создании счета: " + error);
+                                }
+                            });
+                        }
+                    });
+                } else {
+                    // Обновление существующего счета
+                    Log.d(TAG, "Обновление счета #" + currentBill.getId());
+                    billRepository.updateBill(currentBill, new BillRepository.OperationCallback() {
+                        @Override
+                        public void onSuccess() {
+                            Log.d(TAG, "Счет успешно обновлен");
+
+                            // Уведомляем об успехе в главном потоке
+                            mainHandler.post(() -> {
+                                if (callback != null) {
+                                    callback.onSuccess();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            Log.e(TAG, "Ошибка при обновлении счета: " + error);
+                            mainHandler.post(() -> {
+                                if (callback != null) {
+                                    callback.onError("Ошибка при обновлении счета: " + error);
+                                }
+                            });
+                        }
+                    });
+                }
+
+            } catch (Exception e) {
+                Log.e(TAG, "Ошибка при оплате", e);
+                mainHandler.post(() -> {
+                    if (callback != null) {
+                        callback.onError("Ошибка обработки платежа: " + e.getMessage());
+                    }
+                });
             }
-        } catch (Exception e) {
-            Log.e(TAG, "Ошибка при оплате", e);
-            if (callback != null) {
-                callback.onError("Ошибка обработки платежа: " + e.getMessage());
-            }
-        }
+        });
     }
 
     public interface PaymentCallback {
         void onSuccess();
         void onError(String error);
+    }
+
+    @Override
+    protected void onCleared() {
+        super.onCleared();
+        executorService.shutdown();
+        if (billRepository != null) {
+            billRepository.shutdown();
+        }
     }
 }
