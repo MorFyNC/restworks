@@ -1,5 +1,7 @@
 package com.example.restworks.data.entity;
 
+import android.util.Log;
+
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 import androidx.room.ColumnInfo;
@@ -127,12 +129,25 @@ public class Order {
     }
 
     public double getTotalAmount() {
-        return totalAmount;
+        // Если сумма уже установлена, возвращаем её
+        if (totalAmount > 0) {
+            return totalAmount;
+        }
+
+        // Иначе вычисляем из позиций
+        if (items != null && !items.isEmpty()) {
+            double total = 0.0;
+            for (OrderItem item : items) {
+                total += item.getTotalPrice();
+            }
+            return total;
+        }
+        return 0.0;
     }
 
+    // Сеттер для totalAmount
     public void setTotalAmount(double totalAmount) {
         this.totalAmount = totalAmount;
-        this.updatedAt = new Date();
     }
 
     public String getNotes() {
@@ -168,16 +183,19 @@ public class Order {
         recalculateTotal();
     }
 
-    // Вспомогательные методы
     public void recalculateTotal() {
-        if (items != null) {
-            totalAmount = 0;
+        if (items != null && !items.isEmpty()) {
+            double total = 0.0;
             for (OrderItem item : items) {
-                totalAmount += item.getTotalPrice();
+                total += item.getTotalPrice();
             }
+            this.totalAmount = total;
+            Log.d("Order", "Пересчитана сумма: " + total + " из " + items.size() + " позиций");
+        } else {
+            this.totalAmount = 0.0;
+            Log.d("Order", "Нет позиций, сумма = 0");
         }
     }
-
     public void addItem(OrderItem item) {
         if (items != null) {
             items.add(item);

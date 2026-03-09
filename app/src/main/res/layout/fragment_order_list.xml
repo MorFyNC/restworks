@@ -1,38 +1,109 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:orientation="vertical"
     android:padding="16dp"
     android:background="@color/white">
 
+    <!-- Заголовок -->
     <TextView
-        android:id="@+id/tv_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Заказы"
+        android:text="@string/order_list"
         android:textSize="24sp"
         android:textStyle="bold"
         android:textColor="@color/primary"
         android:gravity="center"
         android:layout_marginBottom="16dp" />
 
+    <!-- Статистика -->
+    <TextView
+        android:id="@+id/tv_stats"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Всего: 0 | 🟢 Активных: 0 | 🟡 Черновиков: 0 | 🔴 Закрыто: 0"
+        android:textSize="12sp"
+        android:textColor="@color/black"
+        android:gravity="center"
+        android:padding="8dp"
+        android:background="@drawable/border_background"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Фильтры -->
+    <!-- Фильтры -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_filter_all"
+                style="@style/RestoWorks.Button.Toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/filter_all"
+                android:checked="true" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_filter_active"
+                style="@style/RestoWorks.Button.Toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/filter_active" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_filter_draft"
+                style="@style/RestoWorks.Button.Toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:text="@string/filter_draft" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_filter_closed"
+                style="@style/RestoWorks.Button.Toggle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/filter_closed" />
+
+        </LinearLayout>
+
+    </HorizontalScrollView>
+
+    <!-- Progress Bar -->
+    <ProgressBar
+        android:id="@+id/progress_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone"
+        android:layout_marginVertical="20dp" />
+
+    <!-- Empty State -->
+    <TextView
+        android:id="@+id/tv_empty_state"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/empty_orders"
+        android:textSize="18sp"
+        android:textColor="@color/teal_700"
+        android:gravity="center"
+        android:visibility="gone"
+        android:layout_marginVertical="40dp" />
+
+    <!-- RecyclerView -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_orders"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/tv_title"
-        android:layout_above="@+id/fab_add_order" />
+        android:layout_height="match_parent" />
 
-    <com.google.android.material.floatingactionbutton.FloatingActionButton
-        android:id="@+id/fab_add_order"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentBottom="true"
-        android:layout_margin="16dp"
-        android:src="@android:drawable/ic_input_add"
-        app:backgroundTint="@color/primary"
-        app:tint="@color/white" />
-
-</RelativeLayout>
+</LinearLayout>

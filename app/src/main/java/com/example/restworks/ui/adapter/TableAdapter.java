@@ -69,7 +69,7 @@ public class TableAdapter extends RecyclerView.Adapter<TableAdapter.TableViewHol
         });
     }
 
-    private String getStatusText(String status) {
+    public String getStatusText(String status) {
         switch (status) {
             case "free": return "Свободен";
             case "occupied": return "Занят";

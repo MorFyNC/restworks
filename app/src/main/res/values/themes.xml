@@ -1,12 +1,185 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Базовая тема для всего приложения -->
     <style name="Theme.RestoWorks" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <!-- Primary brand colors -->
         <item name="colorPrimary">@color/primary</item>
         <item name="colorPrimaryVariant">@color/primary_variant</item>
         <item name="colorOnPrimary">@color/white</item>
+
+        <!-- Secondary brand colors -->
         <item name="colorSecondary">@color/secondary</item>
         <item name="colorSecondaryVariant">@color/secondary_variant</item>
         <item name="colorOnSecondary">@color/black</item>
+
+        <!-- Background and surface -->
+        <item name="android:colorBackground">@color/white</item>
+        <item name="colorOnBackground">@color/black</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorOnSurface">@color/black</item>
+
+        <!-- Error colors -->
+        <item name="colorError">@color/error</item>
+        <item name="colorOnError">@color/white</item>
+
+        <!-- Status bar color -->
         <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+
+        <!-- Window background -->
+        <item name="android:windowBackground">@color/white</item>
+
+        <!-- Text colors -->
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+
+        <!-- Button styles -->
+        <item name="materialButtonStyle">@style/Widget.RestoWorks.Button</item>
+        <item name="materialButtonOutlinedStyle">@style/Widget.RestoWorks.Button.Outlined</item>
+        <item name="borderlessButtonStyle">@style/Widget.RestoWorks.Button.TextButton</item>
+
+        <!-- Other styles -->
+        <item name="chipStyle">@style/Widget.RestoWorks.Chip</item>
+        <item name="chipGroupStyle">@style/Widget.RestoWorks.ChipGroup</item>
+        <item name="bottomNavigationStyle">@style/Widget.RestoWorks.BottomNavigation</item>
+        <item name="floatingActionButtonStyle">@style/Widget.RestoWorks.FloatingActionButton</item>
+    </style>
+
+    <!-- Тема для экрана входа -->
+    <style name="Theme.RestoWorks.Login" parent="Theme.RestoWorks">
+        <item name="android:windowBackground">@color/white</item>
+    </style>
+
+    <!-- Тема для главного экрана -->
+    <style name="Theme.RestoWorks.Main" parent="Theme.RestoWorks">
+        <item name="android:windowBackground">@color/white</item>
+    </style>
+
+    <!-- Тема для диалогов -->
+    <style name="Theme.RestoWorks.Dialog" parent="Theme.MaterialComponents.Light.Dialog">
+        <item name="android:windowMinWidthMajor">90%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+        <item name="colorPrimary">@color/primary</item>
+        <item name="colorOnPrimary">@color/white</item>
+    </style>
+
+    <!-- ============= СТИЛИ ДЛЯ КНОПОК ============= -->
+
+    <!-- Базовая тема для кнопок -->
+    <style name="Widget.RestoWorks.Button" parent="Widget.MaterialComponents.Button">
+        <item name="cornerRadius">8dp</item>
+        <item name="android:textColor">@color/button_text_primary</item>
+        <item name="backgroundTint">@color/primary</item>
+        <item name="rippleColor">@color/primary_light</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- Outlined Button - ИСПРАВЛЕНО -->
+    <style name="Widget.RestoWorks.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
+        <item name="cornerRadius">8dp</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="strokeColor">@color/primary</item>
+        <item name="strokeWidth">1dp</item>
+        <item name="rippleColor">@color/primary_light</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- Text Button -->
+    <style name="Widget.RestoWorks.Button.TextButton" parent="Widget.MaterialComponents.Button.TextButton">
+        <item name="cornerRadius">8dp</item>
+        <item name="android:textColor">@color/primary</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="rippleColor">@color/primary_light</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textAllCaps">true</item>
+    </style>
+
+    <!-- ============= ДРУГИЕ СТИЛИ ============= -->
+
+    <!-- Стиль для Chip -->
+    <style name="Widget.RestoWorks.Chip" parent="Widget.MaterialComponents.Chip.Choice">
+        <item name="chipBackgroundColor">@color/chip_background</item>
+        <item name="chipStrokeColor">@color/chip_stroke</item>
+        <item name="chipStrokeWidth">1dp</item>
+        <item name="android:textColor">@color/chip_text</item>
+        <item name="rippleColor">@color/primary_light</item>
+        <item name="chipCornerRadius">8dp</item>
+        <item name="chipMinHeight">32dp</item>
+    </style>
+
+    <!-- Стиль для Chip выбранного -->
+    <style name="Widget.RestoWorks.Chip.Selected" parent="Widget.RestoWorks.Chip">
+        <item name="chipBackgroundColor">@color/primary</item>
+        <item name="android:textColor">@color/chip_text_selected</item>
+        <item name="chipStrokeColor">@color/primary</item>
+    </style>
+
+    <!-- Стиль для ChipGroup -->
+    <style name="Widget.RestoWorks.ChipGroup" parent="Widget.MaterialComponents.ChipGroup">
+        <item name="chipSpacing">4dp</item>
+        <item name="chipSpacingHorizontal">4dp</item>
+        <item name="chipSpacingVertical">4dp</item>
+        <item name="singleSelection">true</item>
+    </style>
+
+    <!-- Стиль для BottomNavigation -->
+    <style name="Widget.RestoWorks.BottomNavigation" parent="Widget.MaterialComponents.BottomNavigationView">
+        <item name="itemIconTint">@color/navigation_colors</item>
+        <item name="itemTextColor">@color/navigation_colors</item>
+        <item name="itemRippleColor">@color/primary_light</item>
+        <item name="itemBackground">@android:color/transparent</item>
+        <item name="android:background">@color/white</item>
+        <item name="elevation">8dp</item>
+    </style>
+
+    <!-- Стиль для FloatingActionButton -->
+    <style name="Widget.RestoWorks.FloatingActionButton" parent="Widget.MaterialComponents.FloatingActionButton">
+        <item name="backgroundTint">@color/primary</item>
+        <item name="tint">@color/white</item>
+        <item name="rippleColor">@color/primary_light</item>
+        <item name="fabSize">normal</item>
+        <item name="elevation">6dp</item>
+        <item name="pressedTranslationZ">12dp</item>
+    </style>
+
+    <!-- Стиль для TextInputLayout -->
+    <style name="Widget.RestoWorks.TextInputLayout" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/primary</item>
+        <item name="boxStrokeWidth">1dp</item>
+        <item name="boxStrokeWidthFocused">2dp</item>
+        <item name="hintTextColor">@color/primary</item>
+        <item name="android:textColorHint">@color/text_hint</item>
+        <item name="placeholderTextColor">@color/text_hint</item>
+        <item name="errorTextColor">@color/error</item>
+    </style>
+
+    <!-- Стиль для Snackbar -->
+    <style name="Widget.RestoWorks.Snackbar" parent="Widget.MaterialComponents.Snackbar">
+        <item name="android:backgroundTint">@color/dark_gray</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="actionTextColorAlpha">1.0</item>
+    </style>
+
+    <!-- Стиль для ProgressBar -->
+    <style name="Widget.RestoWorks.ProgressBar" parent="Widget.MaterialComponents.CircularProgressIndicator">
+        <item name="android:indeterminateTint">@color/primary</item>
+    </style>
+
+    <!-- Стиль для CardView -->
+    <style name="Widget.RestoWorks.CardView" parent="Widget.MaterialComponents.CardView">
+        <item name="cardCornerRadius">12dp</item>
+        <item name="cardElevation">4dp</item>
+        <item name="cardBackgroundColor">@color/white</item>
+        <item name="contentPadding">16dp</item>
+    </style>
+
+    <!-- Стиль для Switch -->
+    <style name="Widget.RestoWorks.Switch" parent="Widget.MaterialComponents.CompoundButton.Switch">
+        <item name="thumbTint">@color/primary</item>
+        <item name="trackTint">@color/primary_light</item>
     </style>
 </resources>

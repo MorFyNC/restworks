@@ -5,7 +5,8 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:padding="24dp"
-    android:gravity="center">
+    android:gravity="center"
+    android:background="@color/white">
 
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
@@ -20,7 +21,9 @@
             android:orientation="vertical"
             android:padding="24dp">
 
+            <!-- Заголовок приложения -->
             <TextView
+                android:id="@+id/tv_app_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/app_name"
@@ -28,17 +31,36 @@
                 android:textStyle="bold"
                 android:textColor="@color/primary"
                 android:gravity="center"
-                android:layout_marginBottom="24dp" />
+                android:layout_marginBottom="8dp" />
 
+            <!-- Подзаголовок -->
             <TextView
+                android:id="@+id/tv_login_subtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/login"
                 android:textSize="18sp"
                 android:layout_marginBottom="24dp"
-                android:gravity="center" />
+                android:gravity="center"
+                android:textColor="@color/teal_700" />
 
+            <!-- Отладочная информация (скрыта по умолчанию) -->
+            <TextView
+                android:id="@+id/tv_debug_info"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textSize="12sp"
+                android:textColor="@color/error"
+                android:gravity="center"
+                android:visibility="gone"
+                android:layout_marginBottom="16dp"
+                android:padding="8dp"
+                android:background="@drawable/border_background" />
+
+            <!-- Поле для логина -->
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/til_username"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -49,11 +71,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/username"
-                    android:inputType="text" />
+                    android:inputType="text"/>  <!-- Для отладки -->
 
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Поле для пароля -->
             <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/til_password"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="24dp"
@@ -65,10 +89,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/password"
-                    android:inputType="textPassword" />
+                    android:inputType="textPassword"/>  <!-- Для отладки -->
 
             </com.google.android.material.textfield.TextInputLayout>
 
+            <!-- Индикатор загрузки -->
             <ProgressBar
                 android:id="@+id/progress_bar"
                 android:layout_width="wrap_content"
@@ -77,6 +102,7 @@
                 android:layout_gravity="center"
                 android:layout_marginBottom="16dp" />
 
+            <!-- Кнопка входа -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_login"
                 android:layout_width="match_parent"

@@ -12,6 +12,10 @@ import java.util.List;
 @Dao
 public interface UserDao {
 
+    @Query("DELETE FROM users")
+    void deleteAll();
+    @Query("SELECT COUNT(*) FROM users")
+    int getTotalUsersCountSync();
     // Аутентификация пользователя
     @Query("SELECT * FROM users WHERE username = :username AND password = :password AND is_active = 1")
     User authenticate(String username, String password);

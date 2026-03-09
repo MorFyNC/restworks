@@ -21,7 +21,6 @@ public class MenuItemAdapter extends RecyclerView.Adapter<MenuItemAdapter.MenuIt
     private OnMenuItemClickListener listener;
     private DecimalFormat currencyFormat = new DecimalFormat("#,##0.00");
 
-    // Интерфейс для обработки кликов
     public interface OnMenuItemClickListener {
         void onMenuItemClick(MenuItem menuItem);
         void onAvailabilityToggle(MenuItem menuItem, boolean isAvailable);
@@ -41,19 +40,21 @@ public class MenuItemAdapter extends RecyclerView.Adapter<MenuItemAdapter.MenuIt
 
     @Override
     public void onBindViewHolder(@NonNull MenuItemViewHolder holder, int position) {
-        MenuItem currentItem = menuItems.get(position);
+        // Убедитесь, что position в пределах списка
+        if (position >= 0 && position < menuItems.size()) {
+            MenuItem currentItem = menuItems.get(position);
+            holder.bind(currentItem);
+        }
+    }
 
-        holder.bind(currentItem);
+    public void submitList(List<MenuItem> newList) {
+        this.menuItems = newList != null ? new ArrayList<>(newList) : new ArrayList<>();
+        notifyDataSetChanged(); // Используем полное обновление для избежания дубликатов
     }
 
     @Override
     public int getItemCount() {
         return menuItems.size();
-    }
-
-    public void submitList(List<MenuItem> newList) {
-        this.menuItems = newList != null ? newList : new ArrayList<>();
-        notifyDataSetChanged();
     }
 
     class MenuItemViewHolder extends RecyclerView.ViewHolder {
@@ -72,6 +73,11 @@ public class MenuItemAdapter extends RecyclerView.Adapter<MenuItemAdapter.MenuIt
             tvItemPrice = itemView.findViewById(R.id.tv_item_price);
             tvItemStatus = itemView.findViewById(R.id.tv_item_status);
             switchAvailable = itemView.findViewById(R.id.switch_available);
+
+            // Проверяем, что все view найдены
+            if (switchAvailable == null) {
+                throw new NullPointerException("switch_available not found in layout");
+            }
 
             // Обработчик клика по карточке
             itemView.setOnClickListener(v -> {
@@ -100,7 +106,9 @@ public class MenuItemAdapter extends RecyclerView.Adapter<MenuItemAdapter.MenuIt
             tvItemPrice.setText(currencyFormat.format(item.getPrice()) + " руб.");
 
             // Устанавливаем статус и видимость переключателя
-            switchAvailable.setChecked(item.isAvailable());
+            if (switchAvailable != null) {
+                switchAvailable.setChecked(item.isAvailable());
+            }
 
             if (!item.isAvailable()) {
                 tvItemStatus.setVisibility(View.VISIBLE);

@@ -67,16 +67,26 @@
     <string name="item_recommended">Рекомендуем</string>
     <string name="search_menu">Поиск в меню...</string>
     <!-- User Management -->
-    <string name="all_users">Все пользователи</string>
+    <string name="all_users">Все</string>
     <string name="waiters">Официанты</string>
     <string name="admins">Администраторы</string>
     <string name="total_users">Всего: %d</string>
 
+    <!-- Profile and Logout -->
+    <string name="profile">Профиль</string>
+    <string name="logout_message">Вы уверены, что хотите выйти из аккаунта?</string>
+    <string name="logout_success">Вы успешно вышли из аккаунта</string>
+
+    <!-- Order List -->
+    <string name="filter_all">Все</string>
+    <string name="filter_active">Активные</string>
+    <string name="filter_draft">Черновики</string>
+    <string name="filter_closed">Закрытые</string>
+    <string name="total_revenue">Выручка: %.2f руб.</string>
     <string name="deactivate_user">Деактивировать пользователя</string>
     <string name="confirm_deactivate_user">Деактивировать пользователя %s?</string>
     <string name="user_added">Пользователь добавлен</string>
     <string name="user_deactivated">Пользователь деактивирован</string>
-
     <!-- Order -->
     <string name="order">Заказ</string>
     <string name="current_order">Текущий заказ</string>

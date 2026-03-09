@@ -12,6 +12,9 @@ import java.util.List;
 @Dao
 public interface OrderItemDao {
 
+    @Query("DELETE FROM order_items")
+    void deleteAll();
+
     // Получение всех позиций для заказа
     @Query("SELECT * FROM order_items WHERE order_id = :orderId")
     LiveData<List<OrderItem>> getItemsForOrder(int orderId);

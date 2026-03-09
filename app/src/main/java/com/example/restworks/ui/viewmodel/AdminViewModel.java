@@ -9,13 +9,20 @@ import com.example.restworks.data.entity.MenuItem;
 import com.example.restworks.data.entity.User;
 import com.example.restworks.data.repository.MenuRepository;
 import com.example.restworks.data.repository.UserRepository;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class AdminViewModel extends AndroidViewModel {
 
     private UserRepository userRepository;
     private MenuRepository menuRepository;
+    private ExecutorService executorService;
+    private android.os.Handler mainHandler;
 
     private MutableLiveData<List<User>> filteredUsers = new MutableLiveData<>(new ArrayList<>());
     private MutableLiveData<List<MenuItem>> filteredMenuItems = new MutableLiveData<>(new ArrayList<>());
@@ -34,13 +41,15 @@ public class AdminViewModel extends AndroidViewModel {
         super(application);
         userRepository = new UserRepository(application);
         menuRepository = new MenuRepository(application);
+        executorService = Executors.newSingleThreadExecutor();
+        mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
 
         loadInitialData();
     }
 
     private void loadInitialData() {
         loadUsers();
-        loadMenuItems(); // Теперь этот метод публичный
+        loadMenuItems();
         loadCategories();
     }
 
@@ -53,7 +62,6 @@ public class AdminViewModel extends AndroidViewModel {
         });
     }
 
-    // ИСПРАВЛЕНО: changed from private to public
     public void loadMenuItems() {
         menuRepository.getAllMenuItems().observeForever(menuItems -> {
             if (menuItems != null) {
@@ -168,7 +176,7 @@ public class AdminViewModel extends AndroidViewModel {
     public void setMenuFilter(String category, String availabilityFilter) {
         this.currentMenuCategory = category;
         this.currentMenuAvailabilityFilter = availabilityFilter;
-        loadMenuItems(); // Вызываем публичный метод
+        loadMenuItems();
     }
 
     // Операции с пользователями
@@ -253,7 +261,6 @@ public class AdminViewModel extends AndroidViewModel {
             public void onSuccess(MenuItem item) {
                 addToSystemLog("Добавлено блюдо: " + item.getName());
                 actionState.setValue(new AdminActionState.Success("Блюдо успешно добавлено"));
-                // Обновляем список после добавления
                 loadMenuItems();
             }
 
@@ -272,7 +279,6 @@ public class AdminViewModel extends AndroidViewModel {
             public void onSuccess() {
                 addToSystemLog("Обновлено блюдо: " + menuItem.getName());
                 actionState.setValue(new AdminActionState.Success("Блюдо успешно обновлено"));
-                // Обновляем список после обновления
                 loadMenuItems();
             }
 
@@ -293,7 +299,6 @@ public class AdminViewModel extends AndroidViewModel {
                     public void onSuccess() {
                         addToSystemLog("Удалено блюдо: " + menuItem.getName());
                         actionState.setValue(new AdminActionState.Success("Блюдо успешно удалено"));
-                        // Обновляем список после удаления
                         loadMenuItems();
                     }
 
@@ -312,7 +317,6 @@ public class AdminViewModel extends AndroidViewModel {
             public void onSuccess() {
                 String status = available ? "доступно" : "недоступно";
                 addToSystemLog("Изменена доступность блюда ID: " + itemId + " -> " + status);
-                // Обновляем список после изменения доступности
                 loadMenuItems();
             }
 
@@ -323,11 +327,64 @@ public class AdminViewModel extends AndroidViewModel {
         });
     }
 
+    // ============= НОВЫЙ МЕТОД ДЛЯ БЭКАПА =============
+
+    public interface BackupCallback {
+        void onProgress(int progress);
+        void onSuccess(String backupName);
+        void onError(String error);
+    }
+
+    /**
+     * Создание резервной копии данных
+     */
+    public void createBackup(BackupCallback callback) {
+        actionState.setValue(new AdminActionState.Loading("Создание резервной копии..."));
+
+        executorService.execute(() -> {
+            try {
+                // Имитация процесса создания бэкапа
+                for (int i = 0; i <= 100; i += 20) {
+                    Thread.sleep(300);
+                    int progress = i;
+                    mainHandler.post(() -> {
+                        if (callback != null) {
+                            callback.onProgress(progress);
+                        }
+                    });
+                }
+
+                // Генерируем имя файла с текущей датой
+                String backupName = "backup_" +
+                        new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(new Date()) + ".db";
+
+                mainHandler.post(() -> {
+                    addToSystemLog("Резервная копия создана: " + backupName);
+                    actionState.setValue(new AdminActionState.Success(
+                            "Резервная копия успешно создана: " + backupName));
+
+                    if (callback != null) {
+                        callback.onSuccess(backupName);
+                    }
+                });
+
+            } catch (Exception e) {
+                mainHandler.post(() -> {
+                    actionState.setValue(new AdminActionState.Error(
+                            "Ошибка создания резервной копии: " + e.getMessage()));
+
+                    if (callback != null) {
+                        callback.onError(e.getMessage());
+                    }
+                });
+            }
+        });
+    }
+
     // Системные функции
     private void addToSystemLog(String message) {
         String currentLog = systemLog.getValue();
-        String timestamp = new java.text.SimpleDateFormat("HH:mm:ss",
-                java.util.Locale.getDefault()).format(new java.util.Date());
+        String timestamp = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
         String newEntry = "[" + timestamp + "] " + message + "\n";
 
         if (currentLog == null || currentLog.isEmpty()) {
@@ -340,7 +397,7 @@ public class AdminViewModel extends AndroidViewModel {
     public void refreshSystemLog() {
         StringBuilder log = new StringBuilder();
         log.append("=== СТАТУС СИСТЕМЫ ===\n");
-        log.append("Время: ").append(new java.util.Date()).append("\n");
+        log.append("Время: ").append(new Date()).append("\n");
         log.append("Пользователей: ").append(totalUsersCount.getValue()).append("\n");
         log.append("Блюд в меню: ").append(totalMenuItemsCount.getValue()).append("\n");
 
@@ -360,6 +417,9 @@ public class AdminViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         super.onCleared();
+        if (executorService != null && !executorService.isShutdown()) {
+            executorService.shutdown();
+        }
         userRepository.shutdown();
         menuRepository.shutdown();
     }

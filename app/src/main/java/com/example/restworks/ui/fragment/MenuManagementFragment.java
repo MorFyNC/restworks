@@ -1,7 +1,7 @@
 package com.example.restworks.ui.fragment;
 
-import androidx.appcompat.app.AlertDialog;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +10,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -23,16 +24,14 @@ import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import java.util.ArrayList;
 import java.util.List;
 
 public class MenuManagementFragment extends BaseFragment {
 
-    // ViewModel
     private AdminViewModel adminViewModel;
 
-    // UI Components
     private RecyclerView recyclerView;
     private MenuItemAdapter menuItemAdapter;
     private FloatingActionButton fabAddMenuItem;
@@ -44,9 +43,10 @@ public class MenuManagementFragment extends BaseFragment {
     private MaterialButton btnShowUnavailable;
     private TextView tvTotalItems;
 
-    // Состояние
     private String currentCategory = "Все";
-    private String currentFilter = "all"; // "all", "available", "unavailable"
+    private String currentFilter = "all";
+
+    private static final String TAG = "MenuManagementFragment";
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -82,18 +82,17 @@ public class MenuManagementFragment extends BaseFragment {
     private void setupViewModel() {
         adminViewModel = new ViewModelProvider(requireActivity()).get(AdminViewModel.class);
 
-        // Наблюдаем за списком блюд
         adminViewModel.getFilteredMenuItems(currentCategory, currentFilter)
                 .observe(getViewLifecycleOwner(), menuItems -> {
                     updateMenuItemsList(menuItems);
+                    Log.d(TAG, "Получено блюд: " + (menuItems != null ? menuItems.size() : 0));
                 });
 
-        // Наблюдаем за категориями
         adminViewModel.getAllCategories().observe(getViewLifecycleOwner(), categories -> {
             setupCategoryChips(categories);
+            Log.d(TAG, "Получено категорий: " + (categories != null ? categories.size() : 0));
         });
 
-        // Наблюдаем за состоянием действий
         adminViewModel.getActionState().observe(getViewLifecycleOwner(), state -> {
             if (state instanceof AdminViewModel.AdminActionState.Loading) {
                 showLoading(true);
@@ -116,7 +115,6 @@ public class MenuManagementFragment extends BaseFragment {
             }
         });
 
-        // Наблюдаем за общим количеством блюд
         adminViewModel.getTotalMenuItemsCount().observe(getViewLifecycleOwner(), count -> {
             tvTotalItems.setText("Всего: " + count);
         });
@@ -125,26 +123,25 @@ public class MenuManagementFragment extends BaseFragment {
     private void setupCategoryChips(List<String> categories) {
         chipGroupCategories.removeAllViews();
 
-        // Добавляем чип "Все"
-        Chip chipAll = new Chip(requireContext());
-        chipAll.setText("Все");
-        chipAll.setCheckable(true);
-        chipAll.setChecked(true);
-        chipAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                currentCategory = "Все";
-                loadFilteredData();
-            }
-        });
-        chipGroupCategories.addView(chipAll);
+        if (categories != null && !categories.isEmpty()) {
+            Chip chipAll = new Chip(requireContext());
+            chipAll.setText("Все");
+            chipAll.setCheckable(true);
+            chipAll.setChecked("Все".equals(currentCategory));
+            chipAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (isChecked) {
+                    currentCategory = "Все";
+                    loadFilteredData();
+                }
+            });
+            chipGroupCategories.addView(chipAll);
 
-        // Добавляем чипы для каждой категории
-        if (categories != null) {
             for (String category : categories) {
                 if (category != null && !category.isEmpty() && !"Все".equals(category)) {
                     Chip chip = new Chip(requireContext());
                     chip.setText(category);
                     chip.setCheckable(true);
+                    chip.setChecked(category.equals(currentCategory));
                     chip.setOnCheckedChangeListener((buttonView, isChecked) -> {
                         if (isChecked) {
                             currentCategory = category;
@@ -178,58 +175,88 @@ public class MenuManagementFragment extends BaseFragment {
         fabAddMenuItem.setOnClickListener(v -> showAddMenuItemDialog());
 
         btnShowAll.setOnClickListener(v -> {
-            updateFilterButtons("all");
+            btnShowAll.setChecked(true);
+            btnShowAvailable.setChecked(false);
+            btnShowUnavailable.setChecked(false);
+
             currentFilter = "all";
             loadFilteredData();
+            Log.d(TAG, "Фильтр: все");
         });
 
         btnShowAvailable.setOnClickListener(v -> {
-            updateFilterButtons("available");
+            btnShowAvailable.setChecked(true);
+            btnShowAll.setChecked(false);
+            btnShowUnavailable.setChecked(false);
+
             currentFilter = "available";
             loadFilteredData();
+            Log.d(TAG, "Фильтр: доступные");
         });
 
         btnShowUnavailable.setOnClickListener(v -> {
-            updateFilterButtons("unavailable");
+            btnShowUnavailable.setChecked(true);
+            btnShowAll.setChecked(false);
+            btnShowAvailable.setChecked(false);
+
             currentFilter = "unavailable";
             loadFilteredData();
+            Log.d(TAG, "Фильтр: недоступные");
         });
     }
 
     private void updateFilterButtons(String activeFilter) {
-        // Сбрасываем все кнопки
-        btnShowAll.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
-        btnShowAvailable.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
-        btnShowUnavailable.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
+        btnShowAll.setChecked(false);
+        btnShowAvailable.setChecked(false);
+        btnShowUnavailable.setChecked(false);
 
-        // Подсвечиваем активную кнопку
-        int activeColor = requireContext().getColor(R.color.primary);
         switch (activeFilter) {
             case "all":
-                btnShowAll.setBackgroundColor(activeColor);
+                btnShowAll.setChecked(true);
                 break;
             case "available":
-                btnShowAvailable.setBackgroundColor(activeColor);
+                btnShowAvailable.setChecked(true);
                 break;
             case "unavailable":
-                btnShowUnavailable.setBackgroundColor(activeColor);
+                btnShowUnavailable.setChecked(true);
                 break;
         }
     }
 
     private void loadFilteredData() {
+        Log.d(TAG, "Загрузка отфильтрованных данных: категория=" + currentCategory +
+                ", фильтр=" + currentFilter);
         adminViewModel.setMenuFilter(currentCategory, currentFilter);
     }
 
     private void updateMenuItemsList(List<MenuItem> menuItems) {
         if (menuItems == null || menuItems.isEmpty()) {
+            // Если список пуст - показываем сообщение
             recyclerView.setVisibility(View.GONE);
             tvEmptyState.setVisibility(View.VISIBLE);
-            tvEmptyState.setText("Нет блюд в этой категории");
+
+            // Обновляем текст сообщения в зависимости от фильтра
+            String emptyMessage;
+            if ("available".equals(currentFilter)) {
+                emptyMessage = "Нет доступных блюд в этой категории";
+            } else if ("unavailable".equals(currentFilter)) {
+                emptyMessage = "Нет недоступных блюд в этой категории";
+            } else {
+                emptyMessage = "Нет блюд в этой категории";
+            }
+            tvEmptyState.setText(emptyMessage);
+
+            // Очищаем адаптер, чтобы старые данные не отображались
+            menuItemAdapter.submitList(new ArrayList<>());
+
+            Log.d(TAG, "Список пуст, показываем сообщение: " + emptyMessage);
         } else {
+            // Если есть данные - показываем RecyclerView
             recyclerView.setVisibility(View.VISIBLE);
             tvEmptyState.setVisibility(View.GONE);
             menuItemAdapter.submitList(menuItems);
+
+            Log.d(TAG, "Обновлен список, элементов: " + menuItems.size());
         }
         showLoading(false);
     }
@@ -241,10 +268,8 @@ public class MenuManagementFragment extends BaseFragment {
 
     private void showLoading(boolean show) {
         progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
-        recyclerView.setVisibility(show ? View.GONE : View.VISIBLE);
+        // Не скрываем RecyclerView при загрузке, чтобы не было моргания
     }
-
-    // ============= ДИАЛОГИ =============
 
     private void showAddMenuItemDialog() {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
@@ -252,16 +277,13 @@ public class MenuManagementFragment extends BaseFragment {
         View dialogView = inflater.inflate(R.layout.dialog_add_menu_item, null);
         builder.setView(dialogView);
 
-        // Инициализация полей
         TextInputEditText etName = dialogView.findViewById(R.id.et_name);
         TextInputEditText etPrice = dialogView.findViewById(R.id.et_price);
-        com.google.android.material.chip.ChipGroup chipGroupCategory =
-                dialogView.findViewById(R.id.chip_group_category);
+        ChipGroup chipGroupCategory = dialogView.findViewById(R.id.chip_group_category);
         TextInputEditText etDescription = dialogView.findViewById(R.id.et_description);
-        com.google.android.material.switchmaterial.SwitchMaterial switchAvailable =
-                dialogView.findViewById(R.id.switch_available);
+        SwitchMaterial switchAvailable = dialogView.findViewById(R.id.switch_available);
 
-        // Загрузка категорий
+        // Загружаем категории для диалога
         adminViewModel.getAllCategories().observe(getViewLifecycleOwner(), categories -> {
             setupCategoryChipsInDialog(chipGroupCategory, categories);
         });
@@ -273,13 +295,11 @@ public class MenuManagementFragment extends BaseFragment {
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(dialogInterface -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                // Валидация полей
                 String name = etName.getText().toString().trim();
                 String priceStr = etPrice.getText().toString().trim();
                 String description = etDescription.getText().toString().trim();
                 boolean available = switchAvailable.isChecked();
 
-                // Получаем выбранную категорию
                 int selectedChipId = chipGroupCategory.getCheckedChipId();
                 String category = null;
                 if (selectedChipId != View.NO_ID) {
@@ -309,7 +329,6 @@ public class MenuManagementFragment extends BaseFragment {
                     return;
                 }
 
-                // Создание блюда
                 MenuItem newItem = new MenuItem(name, category, price);
                 newItem.setAvailable(available);
                 newItem.setDescription(description);
@@ -343,22 +362,17 @@ public class MenuManagementFragment extends BaseFragment {
         View dialogView = inflater.inflate(R.layout.dialog_edit_menu_item, null);
         builder.setView(dialogView);
 
-        // Инициализация полей
         TextInputEditText etName = dialogView.findViewById(R.id.et_name);
         TextInputEditText etPrice = dialogView.findViewById(R.id.et_price);
-        com.google.android.material.chip.ChipGroup chipGroupCategory =
-                dialogView.findViewById(R.id.chip_group_category);
+        ChipGroup chipGroupCategory = dialogView.findViewById(R.id.chip_group_category);
         TextInputEditText etDescription = dialogView.findViewById(R.id.et_description);
-        com.google.android.material.switchmaterial.SwitchMaterial switchAvailable =
-                dialogView.findViewById(R.id.switch_available);
+        SwitchMaterial switchAvailable = dialogView.findViewById(R.id.switch_available);
 
-        // Заполнение полей
         etName.setText(menuItem.getName());
         etPrice.setText(String.valueOf(menuItem.getPrice()));
         etDescription.setText(menuItem.getDescription());
         switchAvailable.setChecked(menuItem.isAvailable());
 
-        // Загрузка категорий и установка выбранной
         adminViewModel.getAllCategories().observe(getViewLifecycleOwner(), categories -> {
             setupCategoryChipsInDialog(chipGroupCategory, categories, menuItem.getCategory());
         });
@@ -371,13 +385,11 @@ public class MenuManagementFragment extends BaseFragment {
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(dialogInterface -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                // Валидация полей
                 String name = etName.getText().toString().trim();
                 String priceStr = etPrice.getText().toString().trim();
                 String description = etDescription.getText().toString().trim();
                 boolean available = switchAvailable.isChecked();
 
-                // Получаем выбранную категорию
                 int selectedChipId = chipGroupCategory.getCheckedChipId();
                 String category = null;
                 if (selectedChipId != View.NO_ID) {
@@ -407,7 +419,6 @@ public class MenuManagementFragment extends BaseFragment {
                     return;
                 }
 
-                // Обновление блюда
                 menuItem.setName(name);
                 menuItem.setCategory(category);
                 menuItem.setPrice(price);

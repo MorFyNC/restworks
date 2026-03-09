@@ -23,10 +23,16 @@ public interface OrderDao {
     @Query("SELECT * FROM orders WHERE id = :orderId")
     LiveData<Order> getOrderById(int orderId);
 
+    @Query("SELECT * FROM orders WHERE table_number = :tableNumber AND status = 'active' LIMIT 1")
+    LiveData<Order> getActiveOrderByTableNumber(int tableNumber);
+
     // Получение заказа с его позициями
     @Transaction
     @Query("SELECT * FROM orders WHERE id = :orderId")
     LiveData<OrderWithItems> getOrderWithItems(int orderId);
+
+    @Query("DELETE FROM orders")
+    void deleteAll();
 
     // Получение активных заказов
     @Query("SELECT * FROM orders WHERE status = 'active' ORDER BY created_at DESC")

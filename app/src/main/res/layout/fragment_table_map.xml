@@ -1,39 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:padding="16dp"
-    android:background="@color/white">
+    android:orientation="vertical"
+    android:background="@color/white"
+    android:padding="16dp">
 
+    <!-- Заголовок -->
     <TextView
         android:id="@+id/tv_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Карта столов"
+        android:text="@string/table_map"
         android:textSize="24sp"
         android:textStyle="bold"
         android:textColor="@color/primary"
         android:gravity="center"
+        android:layout_marginBottom="8dp" />
+
+    <!-- Подзаголовок -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Нажмите на стол, чтобы создать заказ"
+        android:textSize="14sp"
+        android:textColor="@color/teal_700"
+        android:gravity="center"
         android:layout_marginBottom="16dp" />
 
+    <!-- Легенда -->
+    <TextView
+        android:id="@+id/tv_legend"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="🟢 Свободны: 0   🔴 Заняты: 0   🟡 Забронированы: 0"
+        android:textSize="12sp"
+        android:textColor="@color/black"
+        android:gravity="center"
+        android:padding="8dp"
+        android:background="@drawable/border_background"
+        android:layout_marginBottom="16dp" />
+
+    <!-- RecyclerView для столов -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_tables"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_below="@id/tv_title"
-        android:layout_above="@+id/fab_refresh"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:padding="8dp" />
 
+    <!-- Кнопка обновления -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_refresh"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentBottom="true"
+        android:layout_gravity="end|bottom"
         android:layout_margin="16dp"
         android:src="@android:drawable/ic_menu_rotate"
         app:backgroundTint="@color/primary"
-        app:tint="@color/white" />
+        app:tint="@color/white"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp" />
 
-</RelativeLayout>
+</LinearLayout>

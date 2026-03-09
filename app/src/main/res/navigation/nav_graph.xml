@@ -21,13 +21,20 @@
         android:id="@+id/menuFragment"
         android:name="com.example.restworks.ui.fragment.MenuFragment"
         android:label="Меню"
-        tools:layout="@layout/fragment_menu_management" />
+        tools:layout="@layout/fragment_menu" />
 
     <fragment
         android:id="@+id/statisticsFragment"
         android:name="com.example.restworks.ui.fragment.StatisticsFragment"
         android:label="Статистика"
         tools:layout="@layout/fragment_statistics" />
+
+    <!-- Admin Fragment - ДОБАВЛЕНО -->
+    <fragment
+        android:id="@+id/adminFragment"
+        android:name="com.example.restworks.ui.fragment.AdminFragment"
+        android:label="Панель администратора"
+        tools:layout="@layout/fragment_admin" />
 
     <fragment
         android:id="@+id/orderFragment"

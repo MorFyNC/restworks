@@ -2,9 +2,8 @@ package com.example.restworks.ui.viewmodel;
 
 import android.app.Application;
 import android.content.Context;
-import android.content.DialogInterface;
+import android.util.Log;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -21,10 +20,13 @@ public class PaymentViewModel extends AndroidViewModel {
     private MutableLiveData<String> orderInfo = new MutableLiveData<>("");
     private MutableLiveData<Double> totalAmount = new MutableLiveData<>(0.0);
     private MutableLiveData<Double> finalAmount = new MutableLiveData<>(0.0);
+    private MutableLiveData<String> errorMessage = new MutableLiveData<>(null);
 
     private Order currentOrder;
     private Bill currentBill;
     private double discount = 0.0;
+
+    private static final String TAG = "PaymentViewModel";
 
     public PaymentViewModel(@NonNull Application application) {
         super(application);
@@ -42,83 +44,96 @@ public class PaymentViewModel extends AndroidViewModel {
         return finalAmount;
     }
 
+    public LiveData<String> getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setOrder(Order order) {
+        this.currentOrder = order;
+
+        if (order != null) {
+            Log.d(TAG, "Установлен заказ: #" + order.getId());
+            Log.d(TAG, "Сумма заказа из Order: " + order.getTotalAmount());
+
+            // Создаем счет
+            currentBill = new Bill(order.getId(), order.getTotalAmount(), order.getWaiterId());
+
+            // Важно: принудительно устанавливаем сумму
+            totalAmount.setValue(order.getTotalAmount());
+            finalAmount.setValue(order.getTotalAmount());
+
+            updateUI();
+        } else {
+            Log.e(TAG, "setOrder получил null");
+            errorMessage.setValue("Ошибка: заказ не найден");
+        }
+    }
+
     public void loadOrderForPayment(int orderId) {
-        // Здесь будет загрузка из БД
-        // Пока создаем тестовые данные
-        currentOrder = new Order(1, 5, 101, "Иван Петров");
-        currentOrder.setId(orderId);
-        currentOrder.setCustomerName("Алексей");
-        currentOrder.setStatus("active");
-        currentOrder.setCreatedAt(new Date());
-
-        // Добавляем тестовые позиции
-        OrderItem item1 = new OrderItem(1, "Цезарь с курицей", 450.0);
-        item1.setQuantity(2);
-        currentOrder.addItem(item1);
-
-        OrderItem item2 = new OrderItem(2, "Сок апельсиновый", 180.0);
-        item2.setQuantity(3);
-        currentOrder.addItem(item2);
-
-        OrderItem item3 = new OrderItem(3, "Тирамису", 320.0);
-        item3.setQuantity(1);
-        currentOrder.addItem(item3);
-
-        // Создаем счет
-        currentBill = new Bill(orderId, currentOrder.getTotalAmount(), 101);
-
-        // Обновляем UI
-        updateUI();
+        // Этот метод больше не используется, так как заказ приходит из OrderViewModel
+        Log.d(TAG, "loadOrderForPayment вызван для orderId: " + orderId);
     }
 
     private void updateUI() {
-        if (currentOrder == null || currentBill == null) return;
+        if (currentOrder == null || currentBill == null) {
+            Log.e(TAG, "updateUI: currentOrder или currentBill null");
+            return;
+        }
 
-        String orderIdShort = String.valueOf(currentOrder.getId()).length() > 8 ?
-                String.valueOf(currentOrder.getId()).substring(0, 8) :
-                String.valueOf(currentOrder.getId());
-
-        String info = String.format("Заказ #%s\nСтол %d\nКлиент: %s\nОфициант: %s",
-                orderIdShort,
+        String info = String.format(
+                "Заказ #%d\nСтол №%d\nКлиент: %s\nОфициант: %s",
+                currentOrder.getId(),
                 currentOrder.getTableNumber(),
                 currentOrder.getCustomerName() != null ? currentOrder.getCustomerName() : "Не указан",
                 currentOrder.getWaiterName()
         );
 
         orderInfo.setValue(info);
-        totalAmount.setValue(currentBill.getTotalAmount());
 
-        // Пересчитываем итоговую сумму с учетом скидки
-        double finalAmount = currentBill.getTotalAmount() - discount;
-        if (finalAmount < 0) finalAmount = 0;
-        this.finalAmount.setValue(finalAmount);
+        double total = currentBill.getTotalAmount();
+        totalAmount.setValue(total);
+
+        double finalAmountValue = total - discount;
+        if (finalAmountValue < 0) finalAmountValue = 0;
+        finalAmount.setValue(finalAmountValue);
+
+        Log.d(TAG, "UI обновлен: total=" + total + ", final=" + finalAmountValue);
     }
 
     public void applyDiscount(double discount) {
-        if (currentBill == null) return;
+        if (currentBill == null) {
+            errorMessage.setValue("Счет не найден");
+            return;
+        }
 
         if (discount < 0) {
+            errorMessage.setValue("Скидка не может быть отрицательной");
             return;
         }
 
         if (discount > currentBill.getTotalAmount()) {
-            discount = currentBill.getTotalAmount();
+            errorMessage.setValue("Скидка не может превышать сумму заказа");
+            return;
         }
 
         this.discount = discount;
         currentBill.setDiscount(discount);
 
-        double finalAmount = currentBill.getTotalAmount() - discount;
-        if (finalAmount < 0) finalAmount = 0;
-        currentBill.setFinalAmount(finalAmount);
+        double finalAmountValue = currentBill.getTotalAmount() - discount;
+        if (finalAmountValue < 0) finalAmountValue = 0;
+        currentBill.setFinalAmount(finalAmountValue);
 
-        this.finalAmount.setValue(finalAmount);
+        this.finalAmount.setValue(finalAmountValue);
+
+        Log.d(TAG, "Применена скидка: " + discount + ", итоговая сумма: " + finalAmountValue);
     }
 
     public void printBill(Context context) {
-        if (currentOrder == null || currentBill == null) return;
+        if (currentOrder == null || currentBill == null) {
+            errorMessage.setValue("Нет данных для печати чека");
+            return;
+        }
 
-        // Формируем текст чека
         StringBuilder billText = new StringBuilder();
         billText.append("=================================\n");
         billText.append("           RestoWorks\n");
@@ -131,13 +146,15 @@ public class PaymentViewModel extends AndroidViewModel {
         billText.append("Чек #").append(currentOrder.getId()).append("\n");
         billText.append("Стол: ").append(currentOrder.getTableNumber()).append("\n");
         billText.append("Официант: ").append(currentOrder.getWaiterName()).append("\n");
+        billText.append("Клиент: ").append(currentOrder.getCustomerName() != null ?
+                currentOrder.getCustomerName() : "Не указан").append("\n");
         billText.append("Дата: ").append(dateFormat.format(new Date())).append("\n\n");
 
         billText.append("=================================\n");
         billText.append(String.format("%-20s %3s %8s %8s\n", "Наименование", "Кол", "Цена", "Сумма"));
         billText.append("---------------------------------\n");
 
-        if (currentOrder.getItems() != null) {
+        if (currentOrder.getItems() != null && !currentOrder.getItems().isEmpty()) {
             for (OrderItem item : currentOrder.getItems()) {
                 billText.append(String.format("%-20s %3d %8s %8s\n",
                         truncate(item.getMenuItemName(), 20),
@@ -145,6 +162,8 @@ public class PaymentViewModel extends AndroidViewModel {
                         df.format(item.getPrice()),
                         df.format(item.getTotalPrice())));
             }
+        } else {
+            billText.append(String.format("%-20s\n", "Нет позиций"));
         }
 
         billText.append("=================================\n");
@@ -156,13 +175,10 @@ public class PaymentViewModel extends AndroidViewModel {
         billText.append("Ждем Вас снова!\n");
 
         // Показываем диалог с чеком
-        new AlertDialog.Builder(context)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
                 .setTitle("Предварительный чек")
                 .setMessage(billText.toString())
                 .setPositiveButton("OK", null)
-                .setNeutralButton("Печать", (dialog, which) -> {
-                    // Здесь будет вызов принтера
-                })
                 .show();
     }
 
@@ -180,19 +196,22 @@ public class PaymentViewModel extends AndroidViewModel {
             return;
         }
 
-        // Здесь будет сохранение в БД
         try {
             // Симуляция обработки платежа
-            Thread.sleep(500);
+            Thread.sleep(1000);
 
             currentBill.setPaymentMethod(paymentMethod);
             currentBill.setPaymentStatus("paid");
             currentBill.setPaidAt(new Date());
 
+            Log.d(TAG, "Оплата проведена: метод=" + paymentMethod +
+                    ", сумма=" + currentBill.getFinalAmount());
+
             if (callback != null) {
                 callback.onSuccess();
             }
         } catch (Exception e) {
+            Log.e(TAG, "Ошибка при оплате", e);
             if (callback != null) {
                 callback.onError("Ошибка обработки платежа: " + e.getMessage());
             }

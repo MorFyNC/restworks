@@ -11,11 +11,12 @@
         android:id="@+id/tv_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Управление пользователями"
+        android:text="@string/user_management"
         android:textSize="24sp"
         android:textStyle="bold"
         android:textColor="@color/primary"
         android:gravity="center"
+        android:layout_alignParentTop="true"
         android:layout_marginBottom="16dp" />
 
     <!-- Статистика -->
@@ -31,7 +32,7 @@
             android:id="@+id/tv_total_users"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Всего: 0"
+            android:text="@string/total_users"
             android:textSize="14sp"
             android:textColor="@color/teal_700"
             android:padding="8dp"
@@ -51,31 +52,34 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_filter_all"
+            style="@style/RestoWorks.Button.Toggle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginEnd="4dp"
-            android:text="Все"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:text="@string/all_users"
+            android:checked="true" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_filter_waiters"
+            style="@style/RestoWorks.Button.Toggle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:layout_marginEnd="4dp"
-            android:text="Официанты"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:text="@string/waiters" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_filter_admins"
+            style="@style/RestoWorks.Button.Toggle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="4dp"
-            android:text="Админы"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton" />
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:text="@string/admins" />
 
     </LinearLayout>
 
@@ -93,21 +97,23 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
-        android:text="Нет пользователей"
+        android:text="@string/empty_users"
         android:textSize="18sp"
         android:textColor="@color/teal_700"
         android:visibility="gone" />
 
-    <!-- RecyclerView -->
+    <!-- RecyclerView - занимает всё оставшееся пространство до низа -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/recycler_users"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_below="@id/layout_filters"
-        android:layout_above="@+id/fab_add_user"
-        android:paddingBottom="80dp" />
+        android:layout_alignParentBottom="true"
+        android:paddingBottom="80dp"
+        android:clipToPadding="false"
+        android:scrollbars="vertical" />
 
-    <!-- FAB -->
+    <!-- FAB - поверх всего, не ограничивает список -->
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_add_user"
         android:layout_width="wrap_content"
@@ -117,6 +123,7 @@
         android:layout_margin="16dp"
         android:src="@android:drawable/ic_input_add"
         app:backgroundTint="@color/primary"
-        app:tint="@color/white" />
+        app:tint="@color/white"
+        android:elevation="8dp" />
 
 </RelativeLayout>

@@ -1,7 +1,7 @@
 package com.example.restworks.ui.fragment;
 
-import androidx.appcompat.app.AlertDialog;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +10,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -25,22 +26,20 @@ import java.util.List;
 
 public class UserManagementFragment extends BaseFragment {
 
-    // ViewModel
     private AdminViewModel adminViewModel;
 
-    // UI Components
     private RecyclerView recyclerView;
     private UserAdapter userAdapter;
     private FloatingActionButton fabAddUser;
     private ProgressBar progressBar;
     private TextView tvEmptyState;
+    private MaterialButton btnFilterAll;
     private MaterialButton btnFilterWaiters;
     private MaterialButton btnFilterAdmins;
-    private MaterialButton btnFilterAll;
     private TextView tvTotalUsers;
 
-    // Состояние фильтра
-    private String currentFilter = "all"; // "all", "waiters", "admins"
+    private String currentFilter = "all";
+    private static final String TAG = "UserManagementFragment";
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -64,24 +63,22 @@ public class UserManagementFragment extends BaseFragment {
         fabAddUser = view.findViewById(R.id.fab_add_user);
         progressBar = view.findViewById(R.id.progress_bar);
         tvEmptyState = view.findViewById(R.id.tv_empty_state);
+        btnFilterAll = view.findViewById(R.id.btn_filter_all);
         btnFilterWaiters = view.findViewById(R.id.btn_filter_waiters);
         btnFilterAdmins = view.findViewById(R.id.btn_filter_admins);
-        btnFilterAll = view.findViewById(R.id.btn_filter_all);
         tvTotalUsers = view.findViewById(R.id.tv_total_users);
 
-        // Устанавливаем начальное состояние кнопок
         updateFilterButtons("all");
     }
 
     private void setupViewModel() {
         adminViewModel = new ViewModelProvider(requireActivity()).get(AdminViewModel.class);
 
-        // Наблюдаем за списком пользователей
         adminViewModel.getFilteredUsers(currentFilter).observe(getViewLifecycleOwner(), users -> {
             updateUsersList(users);
+            Log.d(TAG, "Получено пользователей: " + (users != null ? users.size() : 0));
         });
 
-        // Наблюдаем за состоянием действий
         adminViewModel.getActionState().observe(getViewLifecycleOwner(), state -> {
             if (state instanceof AdminViewModel.AdminActionState.Loading) {
                 showLoading(true);
@@ -104,7 +101,6 @@ public class UserManagementFragment extends BaseFragment {
             }
         });
 
-        // Наблюдаем за общим количеством пользователей
         adminViewModel.getTotalUsersCount().observe(getViewLifecycleOwner(), count -> {
             tvTotalUsers.setText("Всего: " + count);
         });
@@ -131,41 +127,50 @@ public class UserManagementFragment extends BaseFragment {
         fabAddUser.setOnClickListener(v -> showAddUserDialog());
 
         btnFilterAll.setOnClickListener(v -> {
-            updateFilterButtons("all");
+            btnFilterAll.setChecked(true);
+            btnFilterWaiters.setChecked(false);
+            btnFilterAdmins.setChecked(false);
+
             currentFilter = "all";
             adminViewModel.setUserFilter("all");
+            Log.d(TAG, "Фильтр: все пользователи");
         });
 
         btnFilterWaiters.setOnClickListener(v -> {
-            updateFilterButtons("waiters");
+            btnFilterWaiters.setChecked(true);
+            btnFilterAll.setChecked(false);
+            btnFilterAdmins.setChecked(false);
+
             currentFilter = "waiters";
             adminViewModel.setUserFilter("waiters");
+            Log.d(TAG, "Фильтр: официанты");
         });
 
         btnFilterAdmins.setOnClickListener(v -> {
-            updateFilterButtons("admins");
+            btnFilterAdmins.setChecked(true);
+            btnFilterAll.setChecked(false);
+            btnFilterWaiters.setChecked(false);
+
             currentFilter = "admins";
             adminViewModel.setUserFilter("admins");
+            Log.d(TAG, "Фильтр: администраторы");
         });
     }
 
     private void updateFilterButtons(String activeFilter) {
-        // Сбрасываем все кнопки
-        btnFilterAll.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
-        btnFilterWaiters.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
-        btnFilterAdmins.setBackgroundColor(requireContext().getColor(android.R.color.transparent));
+        btnFilterAll.setChecked(false);
+        btnFilterWaiters.setChecked(false);
+        btnFilterAdmins.setChecked(false);
 
-        // Подсвечиваем активную кнопку
-        int activeColor = requireContext().getColor(R.color.primary);
         switch (activeFilter) {
             case "all":
-                btnFilterAll.setBackgroundColor(activeColor);
+                btnFilterAll.setChecked(true);
                 break;
             case "waiters":
-                btnFilterWaiters.setBackgroundColor(activeColor);
+                btnFilterWaiters.setChecked(true);
                 break;
             case "admins":
-                btnFilterAdmins.setBackgroundColor(activeColor);
+                btnFilterAdmins.setChecked(true);
                 break;
         }
     }
@@ -193,25 +198,22 @@ public class UserManagementFragment extends BaseFragment {
         recyclerView.setVisibility(show ? View.GONE : View.VISIBLE);
     }
 
-    // ============= ДИАЛОГИ =============
-
     private void showAddUserDialog() {
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
         LayoutInflater inflater = requireActivity().getLayoutInflater();
         View dialogView = inflater.inflate(R.layout.dialog_add_user, null);
         builder.setView(dialogView);
 
-        // Инициализация полей
         TextInputEditText etUsername = dialogView.findViewById(R.id.et_username);
         TextInputEditText etPassword = dialogView.findViewById(R.id.et_password);
         TextInputEditText etConfirmPassword = dialogView.findViewById(R.id.et_confirm_password);
         TextInputEditText etFullName = dialogView.findViewById(R.id.et_full_name);
         TextInputEditText etEmail = dialogView.findViewById(R.id.et_email);
         TextInputEditText etPhone = dialogView.findViewById(R.id.et_phone);
-
-        // Заменяем MaterialButtonToggleButton на MaterialButton
         MaterialButton btnRoleWaiter = dialogView.findViewById(R.id.btn_role_waiter);
         MaterialButton btnRoleAdmin = dialogView.findViewById(R.id.btn_role_admin);
+
+        btnRoleWaiter.setChecked(true);
 
         builder.setTitle("Добавить пользователя")
                 .setPositiveButton("Сохранить", null)
@@ -220,18 +222,14 @@ public class UserManagementFragment extends BaseFragment {
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(dialogInterface -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                // Валидация полей
                 String username = etUsername.getText().toString().trim();
                 String password = etPassword.getText().toString().trim();
                 String confirmPassword = etConfirmPassword.getText().toString().trim();
                 String fullName = etFullName.getText().toString().trim();
                 String email = etEmail.getText().toString().trim();
                 String phone = etPhone.getText().toString().trim();
-
-                // Определяем выбранную роль
                 String role = btnRoleAdmin.isChecked() ? "admin" : "waiter";
 
-                // Проверка обязательных полей
                 if (username.isEmpty()) {
                     etUsername.setError("Введите логин");
                     return;
@@ -253,7 +251,6 @@ public class UserManagementFragment extends BaseFragment {
                     return;
                 }
 
-                // Создание пользователя
                 User newUser = new User(username, password, fullName, role);
                 newUser.setEmail(email.isEmpty() ? null : email);
                 newUser.setPhone(phone.isEmpty() ? null : phone);
@@ -272,25 +269,20 @@ public class UserManagementFragment extends BaseFragment {
         View dialogView = inflater.inflate(R.layout.dialog_edit_user, null);
         builder.setView(dialogView);
 
-        // Инициализация полей
         TextInputEditText etFullName = dialogView.findViewById(R.id.et_full_name);
         TextInputEditText etEmail = dialogView.findViewById(R.id.et_email);
         TextInputEditText etPhone = dialogView.findViewById(R.id.et_phone);
         TextInputEditText etNewPassword = dialogView.findViewById(R.id.et_new_password);
         TextInputEditText etConfirmPassword = dialogView.findViewById(R.id.et_confirm_password);
-
-        // Заменяем MaterialButtonToggleButton на MaterialButton
         MaterialButton btnRoleWaiter = dialogView.findViewById(R.id.btn_role_waiter);
         MaterialButton btnRoleAdmin = dialogView.findViewById(R.id.btn_role_admin);
         TextView tvUsername = dialogView.findViewById(R.id.tv_username);
 
-        // Заполнение полей
         tvUsername.setText("Логин: " + user.getUsername());
         etFullName.setText(user.getFullName());
         etEmail.setText(user.getEmail());
         etPhone.setText(user.getPhone());
 
-        // Устанавливаем выбранную роль
         if ("admin".equals(user.getRole())) {
             btnRoleAdmin.setChecked(true);
             btnRoleWaiter.setChecked(false);
@@ -307,7 +299,6 @@ public class UserManagementFragment extends BaseFragment {
         AlertDialog dialog = builder.create();
         dialog.setOnShowListener(dialogInterface -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                // Валидация полей
                 String fullName = etFullName.getText().toString().trim();
                 String email = etEmail.getText().toString().trim();
                 String phone = etPhone.getText().toString().trim();
@@ -330,7 +321,6 @@ public class UserManagementFragment extends BaseFragment {
                     return;
                 }
 
-                // Обновление пользователя
                 user.setFullName(fullName);
                 user.setEmail(email.isEmpty() ? null : email);
                 user.setPhone(phone.isEmpty() ? null : phone);
@@ -355,10 +345,10 @@ public class UserManagementFragment extends BaseFragment {
         builder.setTitle("Действия с пользователем")
                 .setItems(options, (dialog, which) -> {
                     switch (which) {
-                        case 0: // Редактировать
+                        case 0:
                             showEditUserDialog(user);
                             break;
-                        case 1: // Деактивировать
+                        case 1:
                             showDeactivateUserConfirmation(user);
                             break;
                     }

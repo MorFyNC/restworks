@@ -1,21 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
+    <!-- Primary colors -->
+    <color name="primary">#6200EE</color>
+    <color name="primary_variant">#3700B3</color>
+    <color name="primary_light">#BB86FC</color>
+    <color name="primary_dark">#6200EE</color>
+
+    <!-- Secondary colors -->
+    <color name="secondary">#03DAC5</color>
+    <color name="secondary_variant">#018786</color>
+    <color name="secondary_light">#66FFF5</color>
+
+    <!-- Teal shades -->
     <color name="teal_200">#FF03DAC5</color>
     <color name="teal_700">#FF018786</color>
-    <color name="black">#FF000000</color>
-    <color name="white">#FFFFFFFF</color>
 
     <!-- Table status colors -->
     <color name="table_free">#90EE90</color>
     <color name="table_occupied">#FFB6C1</color>
     <color name="table_reserved">#FFFF99</color>
 
-    <!-- Material Design colors -->
-    <color name="primary">#6200EE</color>
-    <color name="primary_variant">#3700B3</color>
-    <color name="secondary">#03DAC5</color>
-    <color name="secondary_variant">#018786</color>
+    <!-- Basic colors -->
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="gray">#FF888888</color>
+    <color name="light_gray">#FFCCCCCC</color>
+    <color name="dark_gray">#FF666666</color>
+
+    <!-- Button colors -->
+    <color name="button_text_primary">#FFFFFFFF</color>
+    <color name="button_text_secondary">#FF6200EE</color>
+    <color name="button_stroke">#FF6200EE</color>
+    <color name="button_stroke_light">#FFBB86FC</color>
+
+    <!-- Chip colors -->
+    <color name="chip_background">#FFF0F0F0</color>
+    <color name="chip_stroke">#FF6200EE</color>
+    <color name="chip_text">#FF000000</color>
+    <color name="chip_text_selected">#FFFFFFFF</color>
+
+    <!-- Navigation colors -->
+    <color name="navigation_unselected">#FF888888</color>
+    <color name="navigation_selected">#FF6200EE</color>
+
+    <!-- State colors -->
+    <color name="success">#4CAF50</color>
+    <color name="error">#F44336</color>
+    <color name="warning">#FF9800</color>
+    <color name="info">#2196F3</color>
+
+    <!-- Background colors -->
+    <color name="background_light">#FFF5F5F5</color>
+    <color name="background_dark">#FF212121</color>
+
+    <!-- Divider color -->
+    <color name="divider">#1F000000</color>
+
+    <!-- Text colors -->
+    <color name="text_primary">#DE000000</color>
+    <color name="text_secondary">#8A000000</color>
+    <color name="text_disabled">#61000000</color>
+    <color name="text_hint">#61000000</color>
+    <color name="text_primary_inverse">#DEFFFFFF</color>
+    <color name="text_secondary_inverse">#8AFFFFFF</color>
 </resources>
