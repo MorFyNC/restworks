@@ -21,6 +21,19 @@ public class OrderViewModel extends AndroidViewModel {
 
     private OrderRepository orderRepository;
 
+    // LiveData для отслеживания состояния
+    private MutableLiveData<Integer> currentTableIdLiveData = new MutableLiveData<>(-1);
+    private MutableLiveData<Boolean> isOrderCleared = new MutableLiveData<>(false);
+
+    // Геттеры для LiveData
+    public LiveData<Integer> getCurrentTableIdLiveData() {
+        return currentTableIdLiveData;
+    }
+
+    public LiveData<Boolean> getIsOrderCleared() {
+        return isOrderCleared;
+    }
+
     // Текущий заказ
     private MutableLiveData<List<OrderItem>> currentOrderItems = new MutableLiveData<>(new ArrayList<>());
     private MutableLiveData<Double> totalAmount = new MutableLiveData<>(0.0);
@@ -34,8 +47,8 @@ public class OrderViewModel extends AndroidViewModel {
     private MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
     private MutableLiveData<String> errorMessage = new MutableLiveData<>(null);
 
-    private int currentTableId;
-    private int currentTableNumber;
+    private int currentTableId = -1;
+    private int currentTableNumber = -1;
     private int currentWaiterId;
     private String currentWaiterName;
     private int currentOrderId = -1;
@@ -88,6 +101,60 @@ public class OrderViewModel extends AndroidViewModel {
         return currentOrderId;
     }
 
+    // ============= МЕТОДЫ ДЛЯ НАЧАЛА И ОЧИСТКИ ЗАКАЗА =============
+
+    /**
+     * Начало нового заказа (полная версия)
+     */
+    public void startNewOrder(int tableId, int tableNumber, int waiterId, String waiterName) {
+        // Если это тот же стол, не сбрасываем заказ
+        if (this.currentTableId == tableId) {
+            return;
+        }
+
+        this.currentTableId = tableId;
+        this.currentTableNumber = tableNumber;
+        this.currentWaiterId = waiterId;
+        this.currentWaiterName = waiterName;
+        this.currentOrderId = -1;
+        this.currentCustomerName.setValue("");
+        this.currentNotes.setValue("");
+        currentOrderItems.setValue(new ArrayList<>());
+        updateTotal();
+
+        // Обновляем LiveData
+        currentTableIdLiveData.setValue(tableId);
+        isOrderCleared.setValue(false);
+
+        Log.d("OrderViewModel", "Новый заказ для стола " + tableNumber);
+    }
+
+    /**
+     * Начало нового заказа (упрощенная версия, только для совместимости)
+     */
+    public void startNewOrder(int tableId, int tableNumber) {
+        startNewOrder(tableId, tableNumber, currentWaiterId, currentWaiterName);
+    }
+
+    /**
+     * Очистка текущего заказа после оплаты
+     */
+    public void clearCurrentOrder() {
+        this.currentTableId = -1;
+        this.currentTableNumber = -1;
+        this.currentOrderId = -1;
+        this.currentCustomerName.setValue("");
+        this.currentNotes.setValue("");
+        currentOrderItems.setValue(new ArrayList<>());
+        updateTotal();
+
+        // Обновляем LiveData
+        currentTableIdLiveData.setValue(-1);
+        isOrderCleared.setValue(true);
+
+        Log.d("OrderViewModel", "Текущий заказ очищен");
+    }
+
     // ============= ЗАГРУЗКА ДАННЫХ ИЗ БД =============
 
     /**
@@ -105,21 +172,6 @@ public class OrderViewModel extends AndroidViewModel {
     }
 
     // ============= РАБОТА С ТЕКУЩИМ ЗАКАЗОМ =============
-
-    /**
-     * Начало нового заказа
-     */
-    public void startNewOrder(int tableId, int tableNumber, int waiterId, String waiterName) {
-        this.currentTableId = tableId;
-        this.currentTableNumber = tableNumber;
-        this.currentWaiterId = waiterId;
-        this.currentWaiterName = waiterName;
-        this.currentOrderId = -1;
-        this.currentCustomerName.setValue("");
-        this.currentNotes.setValue("");
-        currentOrderItems.setValue(new ArrayList<>());
-        updateTotal();
-    }
 
     /**
      * Добавление блюда в заказ
@@ -200,7 +252,7 @@ public class OrderViewModel extends AndroidViewModel {
     }
 
     /**
-     * Очистка текущего заказа
+     * Очистка текущего заказа (без сохранения)
      */
     public void clearOrder() {
         currentOrderItems.setValue(new ArrayList<>());
@@ -373,11 +425,62 @@ public class OrderViewModel extends AndroidViewModel {
         });
     }
 
-    // ============= РЕДАКТИРОВАНИЕ И ПОВТОРЕНИЕ =============
+    // ============= ОПЛАТА ЗАКАЗА =============
 
     /**
-     * Загрузка заказа для редактирования
+     * Оплата заказа - ИСПРАВЛЕННАЯ ВЕРСИЯ
      */
+    public void payOrder(int orderId, String paymentMethod, OrderCallback callback) {
+        isLoading.setValue(true);
+        Log.d("OrderViewModel", "Оплата заказа #" + orderId + " методом: " + paymentMethod);
+
+        // Создаем Observer для отслеживания заказа
+        Observer<OrderWithItems> orderObserver = new Observer<OrderWithItems>() {
+            @Override
+            public void onChanged(OrderWithItems orderWithItems) {
+                if (orderWithItems != null) {
+                    Log.d("OrderViewModel", "Заказ #" + orderId + " получен для оплаты");
+
+                    // Здесь должна быть логика оплаты через BillRepository
+                    // Пока просто закрываем заказ
+                    closeOrder(orderId, new OrderCallback() {
+                        @Override
+                        public void onSuccess(int id) {
+                            isLoading.setValue(false);
+                            // Очищаем текущий заказ
+                            clearCurrentOrder();
+                            if (callback != null) {
+                                callback.onSuccess(id);
+                            }
+                        }
+
+                        @Override
+                        public void onError(Exception e) {
+                            isLoading.setValue(false);
+                            if (callback != null) {
+                                callback.onError(e);
+                            }
+                        }
+                    });
+                } else {
+                    Log.e("OrderViewModel", "Заказ #" + orderId + " не найден");
+                    isLoading.setValue(false);
+                    if (callback != null) {
+                        callback.onError(new Exception("Заказ не найден"));
+                    }
+                }
+
+                // Удаляем Observer после получения данных
+                orderRepository.getOrderWithItems(orderId).removeObserver(this);
+            }
+        };
+
+        // Добавляем Observer
+        orderRepository.getOrderWithItems(orderId).observeForever(orderObserver);
+    }
+
+    // ============= РЕДАКТИРОВАНИЕ И ПОВТОРЕНИЕ =============
+
     /**
      * Загрузка заказа для редактирования (используется из списка)
      */
@@ -417,65 +520,6 @@ public class OrderViewModel extends AndroidViewModel {
         return currentOrderForPayment;
     }
 
-    private MutableLiveData<Order> activeOrderForTable = new MutableLiveData<>();
-
-    /**
-     * Получение активного заказа для стола
-     */
-    /**
-     * Упрощенный метод получения активного заказа для стола
-     */
-    public LiveData<Order> getActiveOrderForTable(int tableNumber) {
-        isLoading.setValue(true);
-        Log.d("OrderViewModel", "Поиск активного заказа для стола " + tableNumber);
-
-        MutableLiveData<Order> result = new MutableLiveData<>();
-
-        orderRepository.getActiveOrderByTableNumber(tableNumber).observeForever(new androidx.lifecycle.Observer<Order>() {
-            @Override
-            public void onChanged(Order order) {
-                if (order != null) {
-                    Log.d("OrderViewModel", "Найден заказ #" + order.getId() + " для стола " + tableNumber);
-                    result.setValue(order);
-                } else {
-                    Log.d("OrderViewModel", "Заказ для стола " + tableNumber + " не найден");
-                    result.setValue(null);
-                }
-                isLoading.setValue(false);
-
-                orderRepository.getActiveOrderByTableNumber(tableNumber).removeObserver(this);
-            }
-        });
-
-        return result;
-    }
-
-    /**
-     * Загрузка полных данных заказа для стола
-     */
-    private void loadFullOrderForTable(int orderId) {
-        orderRepository.getOrderWithItems(orderId).observeForever(new androidx.lifecycle.Observer<OrderWithItems>() {
-            @Override
-            public void onChanged(OrderWithItems orderWithItems) {
-                if (orderWithItems != null) {
-                    Order order = orderWithItems.order;
-                    order.setItems(orderWithItems.items);
-                    order.recalculateTotal();
-
-                    Log.d("OrderViewModel", "Загружен полный заказ #" + orderId +
-                            " с " + (orderWithItems.items != null ? orderWithItems.items.size() : 0) + " позициями");
-
-                    activeOrderForTable.setValue(order);
-                } else {
-                    activeOrderForTable.setValue(null);
-                }
-                isLoading.setValue(false);
-
-                orderRepository.getOrderWithItems(orderId).removeObserver(this);
-            }
-        });
-    }
-
     /**
      * Загрузка заказа по ID для оплаты
      */
@@ -483,8 +527,7 @@ public class OrderViewModel extends AndroidViewModel {
         isLoading.setValue(true);
         Log.d("OrderViewModel", "Загрузка заказа #" + orderId + " для оплаты");
 
-        final LiveData<OrderWithItems> liveData = orderRepository.getOrderWithItems(orderId);
-        liveData.observeForever(new androidx.lifecycle.Observer<OrderWithItems>() {
+        Observer<OrderWithItems> orderObserver = new Observer<OrderWithItems>() {
             @Override
             public void onChanged(OrderWithItems orderWithItems) {
                 if (orderWithItems != null) {
@@ -519,9 +562,12 @@ public class OrderViewModel extends AndroidViewModel {
                 }
                 isLoading.setValue(false);
 
-                liveData.removeObserver(this);
+                // Удаляем Observer после получения данных
+                orderRepository.getOrderWithItems(orderId).removeObserver(this);
             }
-        });
+        };
+
+        orderRepository.getOrderWithItems(orderId).observeForever(orderObserver);
     }
 
     /**
@@ -556,10 +602,38 @@ public class OrderViewModel extends AndroidViewModel {
         updateTotal();
     }
 
+    // ============= ПОЛУЧЕНИЕ АКТИВНОГО ЗАКАЗА =============
+
+    private MutableLiveData<Order> activeOrderForTable = new MutableLiveData<>();
+
     /**
-     * Упрощенный метод для начала нового заказа (без указания официанта)
-     * Использует данные из SharedPreferences
+     * Получение активного заказа для стола
      */
+    public LiveData<Order> getActiveOrderForTable(int tableNumber) {
+        isLoading.setValue(true);
+        Log.d("OrderViewModel", "Поиск активного заказа для стола " + tableNumber);
+
+        MutableLiveData<Order> result = new MutableLiveData<>();
+
+        Observer<Order> orderObserver = new Observer<Order>() {
+            @Override
+            public void onChanged(Order order) {
+                if (order != null) {
+                    Log.d("OrderViewModel", "Найден заказ #" + order.getId() + " для стола " + tableNumber);
+                    result.setValue(order);
+                } else {
+                    Log.d("OrderViewModel", "Заказ для стола " + tableNumber + " не найден");
+                    result.setValue(null);
+                }
+                isLoading.setValue(false);
+
+                orderRepository.getActiveOrderByTableNumber(tableNumber).removeObserver(this);
+            }
+        };
+
+        orderRepository.getActiveOrderByTableNumber(tableNumber).observeForever(orderObserver);
+        return result;
+    }
 
     // ============= ИНТЕРФЕЙС КОЛБЭКА =============
 

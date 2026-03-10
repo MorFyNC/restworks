@@ -51,6 +51,7 @@ public class PaymentFragment extends BaseFragment {
         initViews(view);
         setupViewModel();
         setupListeners();
+        setupBackPressHandler();
 
         if (getArguments() != null) {
             currentOrderId = getArguments().getInt("orderId", -1);
@@ -63,6 +64,24 @@ public class PaymentFragment extends BaseFragment {
                 Toast.makeText(requireContext(), "Ошибка: не указан номер заказа", Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void setupBackPressHandler() {
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        // Спрашиваем подтверждение перед выходом из оплаты
+                        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                                .setTitle("Отмена оплаты")
+                                .setMessage("Вы уверены, что хотите отменить оплату?")
+                                .setPositiveButton("Да", (dialog, which) -> {
+                                    navController.popBackStack();
+                                })
+                                .setNegativeButton("Нет", null)
+                                .show();
+                    }
+                });
     }
 
     private void initViews(View view) {
@@ -216,7 +235,35 @@ public class PaymentFragment extends BaseFragment {
                 }
 
                 navController.popBackStack();
+                btnProcessPayment.setOnClickListener(v -> {
+                    int selectedId = rgPaymentMethod.getCheckedRadioButtonId();
+                    String paymentMethod = "cash";
+                    if (selectedId == R.id.rb_card) {
+                        paymentMethod = "card";
+                    }
+
+                    paymentViewModel.processPayment(paymentMethod, new PaymentViewModel.PaymentCallback() {
+                        @Override
+                        public void onSuccess() {
+                            showToast("Оплата успешно проведена");
+
+                            // ВАЖНО: Очищаем текущий заказ в OrderViewModel
+                            OrderViewModel orderViewModel = new ViewModelProvider(requireActivity()).get(OrderViewModel.class);
+                            orderViewModel.clearCurrentOrder();
+
+                            // Возвращаемся на карту столов и очищаем стек
+                            navController.popBackStack(R.id.tableMapFragment, false);
+                        }
+
+                        @Override
+                        public void onError(String error) {
+                            showToast("Ошибка: " + error);
+                        }
+                    });
+                });
             }
+
+
 
             @Override
             public void onError(String error) {

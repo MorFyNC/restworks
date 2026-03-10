@@ -22,10 +22,12 @@ import com.example.restworks.utils.SharedPrefsManager;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.util.List;
+
 public class OrderFragment extends BaseFragment {
 
     private OrderViewModel orderViewModel;
-    private TableMapViewModel tableMapViewModel; // Добавляем
+    private TableMapViewModel tableMapViewModel;
     private TextView tvTableNumber;
     private TextView tvTotalAmount;
     private RecyclerView recyclerOrderItems;
@@ -39,6 +41,8 @@ public class OrderFragment extends BaseFragment {
     private SharedPrefsManager prefsManager;
     private int currentTableId = -1;
     private int currentTableNumber = -1;
+    private int currentWaiterId = -1;
+    private String currentWaiterName = "";
 
     private static final String TAG = "OrderFragment";
 
@@ -53,41 +57,32 @@ public class OrderFragment extends BaseFragment {
         super.onViewCreated(view, savedInstanceState);
 
         initViews(view);
+        initData();
         setupViewModels();
         setupRecyclerView();
         setupListeners();
+        setupBackPressHandler();
 
         // Получаем данные из аргументов
         if (getArguments() != null) {
-            currentTableId = getArguments().getInt("tableId", -1);
-            currentTableNumber = getArguments().getInt("tableNumber", -1);
-            int orderId = getArguments().getInt("orderId", -1);
-            boolean isEditing = getArguments().getBoolean("isEditing", false);
-            boolean isRepeat = getArguments().getBoolean("isRepeat", false);
+            int tableId = getArguments().getInt("tableId", -1);
+            int tableNumber = getArguments().getInt("tableNumber", -1);
 
-            // Получаем данные текущего пользователя из SharedPreferences
-            SharedPrefsManager prefsManager = SharedPrefsManager.getInstance(requireContext());
-            int waiterId = prefsManager.getUserId();
-            String waiterName = prefsManager.getUserName();
-
-            if (waiterId == -1 || waiterName == null) {
-                waiterId = 1;
-                waiterName = "Иван Петров";
+            if (tableId != -1) {
+                currentTableId = tableId;
+                currentTableNumber = tableNumber;
             }
+        }
 
-            if (isEditing && orderId != -1) {
-                // Режим редактирования - загружаем существующий заказ
-                orderViewModel.loadOrderById(orderId);
-                tvTableNumber.setText("Редактирование заказа #" + orderId);
-            } else if (currentTableId != -1) {
-                // Новый заказ
-                orderViewModel.startNewOrder(currentTableId, currentTableNumber, waiterId, waiterName);
-                tvTableNumber.setText("Стол №" + currentTableNumber);
-
-                if (isRepeat) {
-                    Toast.makeText(getContext(), "Повтор заказа", Toast.LENGTH_SHORT).show();
-                }
-            }
+        // Проверяем, нужно ли создавать новый заказ
+        if (currentTableId != -1 && orderViewModel.getCurrentTableId() != currentTableId) {
+            orderViewModel.startNewOrder(currentTableId, currentTableNumber, currentWaiterId, currentWaiterName);
+            tvTableNumber.setText("Стол №" + currentTableNumber);
+        } else if (orderViewModel.getCurrentTableId() != -1) {
+            // Если уже есть активный заказ, показываем его стол
+            tvTableNumber.setText("Стол №" + orderViewModel.getCurrentTableNumber());
+            currentTableId = orderViewModel.getCurrentTableId();
+            currentTableNumber = orderViewModel.getCurrentTableNumber();
         }
     }
 
@@ -102,42 +97,65 @@ public class OrderFragment extends BaseFragment {
         progressBar = view.findViewById(R.id.progress_bar);
     }
 
+    private void initData() {
+        prefsManager = SharedPrefsManager.getInstance(requireContext());
+        currentWaiterId = prefsManager.getUserId();
+        currentWaiterName = prefsManager.getUserName();
+
+        if (currentWaiterName == null || currentWaiterName.isEmpty()) {
+            currentWaiterName = "Официант";
+        }
+    }
+
     private void setupViewModels() {
         orderViewModel = new ViewModelProvider(requireActivity()).get(OrderViewModel.class);
-        tableMapViewModel = new ViewModelProvider(requireActivity()).get(TableMapViewModel.class); // Добавляем
+        tableMapViewModel = new ViewModelProvider(requireActivity()).get(TableMapViewModel.class);
 
+        // Наблюдаем за списком позиций
         orderViewModel.getCurrentOrderItems().observe(getViewLifecycleOwner(), items -> {
             if (adapter != null) {
                 adapter.submitList(items);
                 if (items != null && !items.isEmpty()) {
                     Log.d(TAG, "Загружено позиций: " + items.size());
-                    tvTotalAmount.setVisibility(View.VISIBLE);
+                    for (OrderItem item : items) {
+                        Log.d(TAG, "  - " + item.getMenuItemName() + " x" + item.getQuantity());
+                    }
                 } else {
                     Log.d(TAG, "Корзина пуста");
-                    tvTotalAmount.setVisibility(View.GONE);
                 }
             }
         });
 
+        // Наблюдаем за общей суммой
         orderViewModel.getTotalAmount().observe(getViewLifecycleOwner(), amount -> {
             tvTotalAmount.setText(String.format("Итого: %.2f руб.", amount));
         });
 
+        // Наблюдаем за именем клиента
         orderViewModel.getCurrentCustomerName().observe(getViewLifecycleOwner(), name -> {
-            if (name != null && !name.isEmpty()) {
+            if (name != null && !name.isEmpty() && etCustomerName != null) {
                 etCustomerName.setText(name);
             }
         });
 
+        // Наблюдаем за примечаниями
         orderViewModel.getCurrentNotes().observe(getViewLifecycleOwner(), notes -> {
-            if (notes != null && !notes.isEmpty()) {
+            if (notes != null && !notes.isEmpty() && etNotes != null) {
                 etNotes.setText(notes);
             }
         });
 
+        // Наблюдаем за состоянием загрузки
         orderViewModel.getIsLoading().observe(getViewLifecycleOwner(), isLoading -> {
             if (progressBar != null) {
                 progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        // Наблюдаем за ошибками
+        orderViewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
+            if (error != null && !error.isEmpty()) {
+                Toast.makeText(requireContext(), "Ошибка: " + error, Toast.LENGTH_SHORT).show();
             }
         });
     }
@@ -189,65 +207,114 @@ public class OrderFragment extends BaseFragment {
                 .show();
     }
 
-    private void setupListeners() {
-        btnSaveDraft.setOnClickListener(v -> {
-            String customerName = etCustomerName.getText().toString().trim();
-            String notes = etNotes.getText().toString().trim();
-
-            orderViewModel.setCustomerName(customerName);
-            orderViewModel.setNotes(notes);
-
-            if (customerName.isEmpty()) {
-                etCustomerName.setError("Введите имя клиента");
-                return;
-            }
-
-            orderViewModel.saveOrder(false, new OrderViewModel.OrderCallback() {
-                @Override
-                public void onSuccess(int orderId) {
-                    // Стол становится занятым (статус "occupied") при сохранении черновика
-                    if (currentTableId != -1) {
-                        tableMapViewModel.updateTableStatus(currentTableId, "occupied");
+    /**
+     * Обработка кнопки "Назад"
+     */
+    private void setupBackPressHandler() {
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        handleBackPress();
                     }
-                    Toast.makeText(getContext(), "Черновик сохранен", Toast.LENGTH_SHORT).show();
-                    navController.popBackStack();
-                }
+                });
+    }
 
-                @Override
-                public void onError(Exception e) {
-                    Toast.makeText(getContext(), "Ошибка: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                }
-            });
+    private void handleBackPress() {
+        // Проверяем, есть ли позиции в заказе
+        List<OrderItem> items = orderViewModel.getCurrentOrderItems().getValue();
+        String customerName = etCustomerName.getText().toString().trim();
+
+        boolean hasItems = items != null && !items.isEmpty();
+        boolean hasCustomerName = !customerName.isEmpty();
+
+        if (hasItems || hasCustomerName) {
+            // Есть незавершенный заказ - предлагаем сохранить
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Сохранить черновик?")
+                    .setMessage("Хотите сохранить текущий заказ как черновик?")
+                    .setPositiveButton("Сохранить", (dialog, which) -> {
+                        saveOrder(false);
+                    })
+                    .setNegativeButton("Не сохранять", (dialog, which) -> {
+                        // Просто выходим без сохранения, заказ остается в ViewModel
+                        navController.popBackStack(R.id.tableMapFragment, false);
+                    })
+                    .setNeutralButton("Отмена", null)
+                    .show();
+        } else {
+            // Нет данных для сохранения - просто выходим
+            navController.popBackStack(R.id.tableMapFragment, false);
+        }
+    }
+
+    private void setupListeners() {
+        // Обработка кнопки назад
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        handleBackPress();
+                    }
+                });
+
+        btnSaveDraft.setOnClickListener(v -> {
+            saveOrder(false);
         });
 
         btnSendToKitchen.setOnClickListener(v -> {
-            String customerName = etCustomerName.getText().toString().trim();
-            String notes = etNotes.getText().toString().trim();
+            saveOrder(true);
+        });
+    }
 
-            orderViewModel.setCustomerName(customerName);
-            orderViewModel.setNotes(notes);
+    private void saveOrder(boolean sendToKitchen) {
+        String customerName = etCustomerName.getText().toString().trim();
+        String notes = etNotes.getText().toString().trim();
 
-            if (customerName.isEmpty()) {
-                etCustomerName.setError("Введите имя клиента");
-                return;
+        // Устанавливаем имя и примечания в ViewModel
+        orderViewModel.setCustomerName(customerName);
+        orderViewModel.setNotes(notes);
+
+        // Проверяем, есть ли позиции в заказе
+        if (orderViewModel.getCurrentOrderItems().getValue() == null ||
+                orderViewModel.getCurrentOrderItems().getValue().isEmpty()) {
+            Toast.makeText(getContext(), "Добавьте хотя бы одно блюдо в заказ", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        // Проверяем имя клиента
+        if (customerName.isEmpty()) {
+            etCustomerName.setError("Введите имя клиента");
+            return;
+        }
+
+        // Показываем прогресс
+        progressBar.setVisibility(View.VISIBLE);
+
+        // Сохраняем заказ
+        orderViewModel.saveOrder(sendToKitchen, new OrderViewModel.OrderCallback() {
+            @Override
+            public void onSuccess(int orderId) {
+                progressBar.setVisibility(View.GONE);
+
+                String message = sendToKitchen ? "Заказ отправлен на кухню" : "Черновик сохранен";
+                Toast.makeText(getContext(), message + " (№" + orderId + ")", Toast.LENGTH_LONG).show();
+
+                // Обновляем статус стола в TableMapViewModel
+                if (currentTableId != -1) {
+                    tableMapViewModel.updateTableStatus(currentTableId, "occupied");
+                }
+
+                // Возвращаемся на карту столов
+                navController.popBackStack(R.id.tableMapFragment, false);
             }
 
-            orderViewModel.saveOrder(true, new OrderViewModel.OrderCallback() {
-                @Override
-                public void onSuccess(int orderId) {
-                    // Стол становится занятым (статус "occupied") при отправке на кухню
-                    if (currentTableId != -1) {
-                        tableMapViewModel.updateTableStatus(currentTableId, "occupied");
-                    }
-                    Toast.makeText(getContext(), "Заказ отправлен на кухню", Toast.LENGTH_SHORT).show();
-                    navController.popBackStack();
-                }
-
-                @Override
-                public void onError(Exception e) {
-                    Toast.makeText(getContext(), "Ошибка: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                }
-            });
+            @Override
+            public void onError(Exception e) {
+                progressBar.setVisibility(View.GONE);
+                Toast.makeText(getContext(), "Ошибка: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Log.e(TAG, "Ошибка сохранения заказа", e);
+            }
         });
     }
 }

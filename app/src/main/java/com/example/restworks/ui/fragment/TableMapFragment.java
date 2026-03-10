@@ -5,6 +5,7 @@ import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.annotation.NonNull;
@@ -13,12 +14,10 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.restworks.R;
-import com.example.restworks.data.entity.Order;
 import com.example.restworks.data.entity.Table;
 import com.example.restworks.ui.adapter.TableAdapter;
-import com.example.restworks.ui.viewmodel.OrderViewModel;
 import com.example.restworks.ui.viewmodel.TableMapViewModel;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.example.restworks.ui.viewmodel.OrderViewModel;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import java.util.List;
 
@@ -28,8 +27,9 @@ public class TableMapFragment extends BaseFragment {
     private OrderViewModel orderViewModel;
     private RecyclerView recyclerView;
     private TableAdapter adapter;
+    private ProgressBar progressBar;
+    private TextView tvEmptyState;
     private FloatingActionButton fabRefresh;
-    private TextView tvLegend;
 
     private static final String TAG = "TableMapFragment";
 
@@ -48,273 +48,221 @@ public class TableMapFragment extends BaseFragment {
         setupRecyclerView();
         setupListeners();
         loadData();
+        setupBackPressHandler();
+    }
+
+    private void setupBackPressHandler() {
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        // Проверяем, есть ли активный заказ
+                        if (orderViewModel.getCurrentTableId() != -1) {
+                            // Есть активный заказ - спрашиваем, перейти к нему
+                            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                                    .setTitle("Активный заказ")
+                                    .setMessage("У вас есть активный заказ для стола №" +
+                                            orderViewModel.getCurrentTableNumber() +
+                                            ". Хотите перейти к нему?")
+                                    .setPositiveButton("Перейти к заказу", (dialog, which) -> {
+                                        navController.navigate(R.id.orderFragment);
+                                    })
+                                    .setNegativeButton("Остаться на карте", (dialog, which) -> {
+                                        // Ничего не делаем
+                                    })
+                                    .setNeutralButton("Выйти из приложения", (dialog, which) -> {
+                                        requireActivity().finish();
+                                    })
+                                    .show();
+                        } else {
+                            // Нет активного заказа - выходим из приложения
+                            requireActivity().finish();
+                        }
+                    }
+                });
     }
 
     private void initViews(View view) {
         recyclerView = view.findViewById(R.id.recycler_tables);
+        progressBar = view.findViewById(R.id.progress_bar);
+        tvEmptyState = view.findViewById(R.id.tv_empty_state);
         fabRefresh = view.findViewById(R.id.fab_refresh);
-        tvLegend = view.findViewById(R.id.tv_legend);
     }
 
     private void setupViewModels() {
-        tableMapViewModel = new ViewModelProvider(this).get(TableMapViewModel.class);
+        tableMapViewModel = new ViewModelProvider(requireActivity()).get(TableMapViewModel.class);
         orderViewModel = new ViewModelProvider(requireActivity()).get(OrderViewModel.class);
 
+        // Наблюдаем за списком столов
         tableMapViewModel.getAllTables().observe(getViewLifecycleOwner(), tables -> {
-            if (adapter != null) {
-                adapter.submitList(tables);
-                updateLegend(tables);
+            updateTablesList(tables);
+        });
+
+        // Наблюдаем за состоянием загрузки
+        tableMapViewModel.getIsLoading().observe(getViewLifecycleOwner(), isLoading -> {
+            if (progressBar != null) {
+                progressBar.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+            }
+        });
+
+        // Наблюдаем за ошибками
+        tableMapViewModel.getErrorMessage().observe(getViewLifecycleOwner(), error -> {
+            if (error != null && !error.isEmpty()) {
+                Toast.makeText(requireContext(), "Ошибка: " + error, Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // Наблюдаем за изменениями в заказе (для обновления статусов столов)
+        orderViewModel.getCurrentTableIdLiveData().observe(getViewLifecycleOwner(), tableId -> {
+            Log.d(TAG, "Текущий стол заказа изменился: " + tableId);
+            refreshTables();
+        });
+
+        orderViewModel.getIsOrderCleared().observe(getViewLifecycleOwner(), isCleared -> {
+            if (isCleared) {
+                Log.d(TAG, "Заказ очищен, обновляем карту");
+                refreshTables();
             }
         });
     }
 
-    private void updateLegend(List<Table> tables) {
-        if (tables == null || tables.isEmpty()) return;
-
-        int freeCount = 0;
-        int occupiedCount = 0;
-        int reservedCount = 0;
-
-        for (Table table : tables) {
-            switch (table.getStatus()) {
-                case "free":
-                    freeCount++;
-                    break;
-                case "occupied":
-                    occupiedCount++;
-                    break;
-                case "reserved":
-                    reservedCount++;
-                    break;
-            }
-        }
-
-        String legend = String.format("🟢 Свободны: %d   🔴 Заняты: %d   🟡 Забронированы: %d",
-                freeCount, occupiedCount, reservedCount);
-        tvLegend.setText(legend);
-    }
-
     private void setupRecyclerView() {
-        adapter = new TableAdapter(table -> {
-            // Обработка клика по столу
-            showTableOptionsDialog(table);
+        adapter = new TableAdapter(new TableAdapter.OnTableClickListener() {
+            @Override
+            public void onTableClick(Table table) {
+                handleTableClick(table);
+            }
         });
 
         recyclerView.setLayoutManager(new GridLayoutManager(getContext(), 2));
         recyclerView.setAdapter(adapter);
-    }
 
-    private void showTableOptionsDialog(Table table) {
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
-
-        builder.setTitle("Стол №" + table.getNumber());
-
-        String statusText = "";
-        switch (table.getStatus()) {
-            case "free":
-                statusText = "🟢 Свободен";
-                break;
-            case "occupied":
-                statusText = "🔴 Занят";
-                break;
-            case "reserved":
-                statusText = "🟡 Забронирован";
-                break;
-        }
-
-        String message = String.format("Количество мест: %d\nСтатус: %s\n%s",
-                table.getCapacity(),
-                statusText,
-                table.getDescription() != null ? table.getDescription() : "");
-
-        builder.setMessage(message);
-
-        if ("free".equals(table.getStatus())) {
-            // Для свободного стола
-            builder.setPositiveButton("Создать заказ", (dialog, which) -> {
-                createNewOrder(table);
-            });
-            builder.setNeutralButton("Информация", (dialog, which) -> {
-                showTableInfo(table);
-            });
-            builder.setNegativeButton("Отмена", null);
-        } else if ("occupied".equals(table.getStatus())) {
-            // Для занятого стола - проверяем наличие заказа
-            builder.setPositiveButton("Перейти к заказу", (dialog, which) -> {
-                goToOrderForTable(table);
-            });
-            builder.setNeutralButton("Оплатить", (dialog, which) -> {
-                payOrderForTable(table);
-            });
-            builder.setNegativeButton("Отмена", null);
-        } else {
-            // Для забронированного стола
-            builder.setPositiveButton("Информация", (dialog, which) -> {
-                showTableInfo(table);
-            });
-            builder.setNegativeButton("Отмена", null);
-        }
-
-        builder.show();
-    }
-
-    private void createNewOrder(Table table) {
-        // Проверяем, свободен ли стол
-        if (!"free".equals(table.getStatus())) {
-            Toast.makeText(requireContext(),
-                    "Стол уже занят или забронирован", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Создаем Bundle с данными стола
-        Bundle bundle = new Bundle();
-        bundle.putInt("tableId", table.getId());
-        bundle.putInt("tableNumber", table.getNumber());
-
-        // Переходим на экран создания заказа
-        navController.navigate(R.id.orderFragment, bundle);
-
-        // УБИРАЕМ немедленное обновление статуса стола
-        // tableMapViewModel.updateTableStatus(table.getId(), "occupied");
-
-        Toast.makeText(requireContext(),
-                "Создание заказа для стола №" + table.getNumber(),
-                Toast.LENGTH_SHORT).show();
-    }
-
-    /**
-     * Переход к существующему заказу для занятого стола
-     */
-    private void goToOrderForTable(Table table) {
-        // Показываем индикатор загрузки
-        Toast.makeText(requireContext(),
-                "Поиск заказа для стола №" + table.getNumber() + "...",
-                Toast.LENGTH_SHORT).show();
-
-        // Ищем активный заказ для этого стола
-        orderViewModel.getActiveOrderForTable(table.getNumber()).observe(getViewLifecycleOwner(),
-                new androidx.lifecycle.Observer<Order>() {
-                    @Override
-                    public void onChanged(Order order) {
-                        if (order != null) {
-                            // Нашли заказ - переходим к нему
-                            Log.d(TAG, "Найден заказ #" + order.getId() + " для стола " + table.getNumber());
-
-                            Bundle bundle = new Bundle();
-                            bundle.putInt("orderId", order.getId());
-                            bundle.putBoolean("isEditing", true);
-
-                            navController.navigate(R.id.orderFragment, bundle);
-
-                            // Отписываемся после получения
-                            orderViewModel.getActiveOrderForTable(table.getNumber()).removeObserver(this);
-                        } else {
-                            // Заказ не найден
-                            Log.d(TAG, "Заказ для стола " + table.getNumber() + " не найден");
-                            Toast.makeText(requireContext(),
-                                    "Активный заказ для стола №" + table.getNumber() + " не найден",
-                                    Toast.LENGTH_LONG).show();
-
-                            // Спрашиваем, создать новый?
-                            askToCreateNewOrder(table);
-
-                            // Отписываемся
-                            orderViewModel.getActiveOrderForTable(table.getNumber()).removeObserver(this);
-                        }
-                    }
-                });
-    }
-
-    /**
-     * Оплата заказа для стола
-     */
-    private void payOrderForTable(Table table) {
-        orderViewModel.getActiveOrderForTable(table.getNumber()).observe(getViewLifecycleOwner(),
-                new androidx.lifecycle.Observer<Order>() {
-                    @Override
-                    public void onChanged(Order order) {
-                        if (order != null) {
-                            Bundle bundle = new Bundle();
-                            bundle.putInt("orderId", order.getId());
-                            navController.navigate(R.id.paymentFragment, bundle);
-
-                            orderViewModel.getActiveOrderForTable(table.getNumber()).removeObserver(this);
-                        } else {
-                            Toast.makeText(requireContext(),
-                                    "Активный заказ для стола №" + table.getNumber() + " не найден",
-                                    Toast.LENGTH_SHORT).show();
-
-                            askToCreateNewOrder(table);
-
-                            orderViewModel.getActiveOrderForTable(table.getNumber()).removeObserver(this);
-                        }
-                    }
-                });
-    }
-
-    /**
-     * Спросить, создать ли новый заказ
-     */
-    private void askToCreateNewOrder(Table table) {
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
-        builder.setTitle("Заказ не найден")
-                .setMessage("Для стола №" + table.getNumber() + " нет активного заказа. Создать новый?")
-                .setPositiveButton("Создать", (dialog, which) -> {
-                    createNewOrder(table);
-                })
-                .setNegativeButton("Отмена", null)
-                .show();
-    }
-
-    private void showTableInfo(Table table) {
-        String statusEmoji = "";
-        switch (table.getStatus()) {
-            case "free": statusEmoji = "🟢"; break;
-            case "occupied": statusEmoji = "🔴"; break;
-            case "reserved": statusEmoji = "🟡"; break;
-        }
-
-        String info = String.format(
-                "📊 ИНФОРМАЦИЯ О СТОЛЕ\n\n" +
-                        "Номер стола: %d\n" +
-                        "Количество мест: %d\n" +
-                        "Статус: %s %s\n" +
-                        "Расположение: X=%d, Y=%d\n" +
-                        "%s",
-                table.getNumber(),
-                table.getCapacity(),
-                statusEmoji,
-                getStatusDisplay(table.getStatus()),
-                table.getX(),
-                table.getY(),
-                table.getDescription() != null ? "\nОписание: " + table.getDescription() : ""
-        );
-
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
-        builder.setTitle("Информация о столе")
-                .setMessage(info)
-                .setPositiveButton("OK", null)
-                .show();
-    }
-
-    private String getStatusDisplay(String status) {
-        switch (status) {
-            case "free": return "Свободен";
-            case "occupied": return "Занят";
-            case "reserved": return "Забронирован";
-            default: return "Неизвестно";
-        }
+        // Добавляем разделители (опционально)
+        // recyclerView.addItemDecoration(new DividerItemDecoration(getContext(), DividerItemDecoration.VERTICAL));
     }
 
     private void setupListeners() {
-        fabRefresh.setOnClickListener(v -> loadData());
+        fabRefresh.setOnClickListener(v -> refreshTables());
     }
 
     private void loadData() {
+        showLoading(true);
         tableMapViewModel.refreshTables();
     }
 
     public void refreshTables() {
-        loadData();
+        showLoading(true);
+        tableMapViewModel.refreshTables();
+    }
+
+    private void showLoading(boolean show) {
+        if (progressBar != null) {
+            progressBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        }
+        if (recyclerView != null) {
+            recyclerView.setVisibility(show ? View.GONE : View.VISIBLE);
+        }
+    }
+
+    private void updateTablesList(List<Table> tables) {
+        showLoading(false);
+
+        if (tables == null || tables.isEmpty()) {
+            Log.d(TAG, "Список столов пуст");
+            recyclerView.setVisibility(View.GONE);
+            tvEmptyState.setVisibility(View.VISIBLE);
+            tvEmptyState.setText("Нет столов");
+        } else {
+            Log.d(TAG, "Обновление списка столов: " + tables.size() + " столов");
+            recyclerView.setVisibility(View.VISIBLE);
+            tvEmptyState.setVisibility(View.GONE);
+            adapter.submitList(tables);
+
+            // Логируем статусы для отладки
+            int free = 0, occupied = 0, reserved = 0;
+            for (Table table : tables) {
+                switch (table.getStatus()) {
+                    case "free": free++; break;
+                    case "occupied": occupied++; break;
+                    case "reserved": reserved++; break;
+                }
+            }
+            Log.d(TAG, "Статусы: свободных=" + free + ", занятых=" + occupied + ", забронированных=" + reserved);
+        }
+    }
+
+    private void handleTableClick(Table table) {
+        Log.d(TAG, "Клик по столу №" + table.getNumber() + ", статус: " + table.getStatus());
+
+        if ("free".equals(table.getStatus())) {
+            // Свободный стол - создаем новый заказ
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Создать заказ")
+                    .setMessage("Создать новый заказ для стола №" + table.getNumber() + "?")
+                    .setPositiveButton("Создать", (dialog, which) -> {
+                        // Сбрасываем старый заказ перед созданием нового
+                        orderViewModel.clearCurrentOrder();
+
+                        Bundle bundle = new Bundle();
+                        bundle.putInt("tableId", table.getId());
+                        bundle.putInt("tableNumber", table.getNumber());
+
+                        // Переходим на фрагмент заказа
+                        navController.navigate(R.id.orderFragment, bundle);
+                    })
+                    .setNegativeButton("Отмена", null)
+                    .show();
+
+        } else if ("occupied".equals(table.getStatus())) {
+            // Занятый стол - предлагаем оплатить или редактировать
+            String[] options = {"Оплатить заказ", "Редактировать заказ", "Отмена"};
+
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Стол №" + table.getNumber())
+                    .setItems(options, (dialog, which) -> {
+                        if (which == 0) {
+                            // Оплатить заказ
+                            payOrderForTable(table);
+                        } else if (which == 1) {
+                            // Редактировать заказ
+                            editOrderForTable(table);
+                        }
+                    })
+                    .show();
+        }
+    }
+
+    private void payOrderForTable(Table table) {
+        // Ищем активный заказ для этого стола
+        orderViewModel.getActiveOrderForTable(table.getNumber()).observe(getViewLifecycleOwner(), order -> {
+            if (order != null) {
+                Bundle bundle = new Bundle();
+                bundle.putInt("orderId", order.getId());
+                navController.navigate(R.id.paymentFragment, bundle);
+            } else {
+                Toast.makeText(requireContext(),
+                        "Активный заказ для стола №" + table.getNumber() + " не найден",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void editOrderForTable(Table table) {
+        // Ищем активный заказ для редактирования
+        orderViewModel.getActiveOrderForTable(table.getNumber()).observe(getViewLifecycleOwner(), order -> {
+            if (order != null) {
+                // Загружаем заказ для редактирования
+                orderViewModel.loadOrderForEditing(order);
+
+                Bundle bundle = new Bundle();
+                bundle.putInt("tableId", table.getId());
+                bundle.putInt("tableNumber", table.getNumber());
+                navController.navigate(R.id.orderFragment, bundle);
+            } else {
+                Toast.makeText(requireContext(),
+                        "Активный заказ для стола №" + table.getNumber() + " не найден",
+                        Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 }

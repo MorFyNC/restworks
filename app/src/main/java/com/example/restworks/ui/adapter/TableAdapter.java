@@ -36,46 +36,7 @@ public class TableAdapter extends RecyclerView.Adapter<TableAdapter.TableViewHol
     @Override
     public void onBindViewHolder(@NonNull TableViewHolder holder, int position) {
         Table currentTable = tables.get(position);
-
-        holder.tvTableNumber.setText("Стол " + currentTable.getNumber());
-        holder.tvTableCapacity.setText(currentTable.getCapacity() + " мест");
-        holder.tvTableStatus.setText(getStatusText(currentTable.getStatus()));
-
-        // Устанавливаем цвет в зависимости от статуса
-        int colorRes;
-        switch (currentTable.getStatus()) {
-            case "free":
-                colorRes = R.color.table_free;
-                holder.tvTableStatus.setTextColor(holder.itemView.getContext().getColor(android.R.color.holo_green_dark));
-                break;
-            case "occupied":
-                colorRes = R.color.table_occupied;
-                holder.tvTableStatus.setTextColor(holder.itemView.getContext().getColor(android.R.color.holo_red_dark));
-                break;
-            case "reserved":
-                colorRes = R.color.table_reserved;
-                holder.tvTableStatus.setTextColor(holder.itemView.getContext().getColor(android.R.color.holo_orange_dark));
-                break;
-            default:
-                colorRes = R.color.white;
-        }
-
-        holder.cardTable.setCardBackgroundColor(holder.itemView.getContext().getColor(colorRes));
-
-        holder.itemView.setOnClickListener(v -> {
-            if (listener != null) {
-                listener.onTableClick(currentTable);
-            }
-        });
-    }
-
-    public String getStatusText(String status) {
-        switch (status) {
-            case "free": return "Свободен";
-            case "occupied": return "Занят";
-            case "reserved": return "Забронирован";
-            default: return "Неизвестно";
-        }
+        holder.bind(currentTable);
     }
 
     @Override
@@ -84,11 +45,15 @@ public class TableAdapter extends RecyclerView.Adapter<TableAdapter.TableViewHol
     }
 
     public void submitList(List<Table> newList) {
-        this.tables = newList != null ? newList : new ArrayList<>();
-        notifyDataSetChanged();
+        if (newList != null) {
+            this.tables = new ArrayList<>(newList);
+        } else {
+            this.tables = new ArrayList<>();
+        }
+        notifyDataSetChanged(); // Используем notifyDataSetChanged для гарантии обновления
     }
 
-    static class TableViewHolder extends RecyclerView.ViewHolder {
+    class TableViewHolder extends RecyclerView.ViewHolder {
         private CardView cardTable;
         private TextView tvTableNumber;
         private TextView tvTableCapacity;
@@ -100,6 +65,50 @@ public class TableAdapter extends RecyclerView.Adapter<TableAdapter.TableViewHol
             tvTableNumber = itemView.findViewById(R.id.tv_table_number);
             tvTableCapacity = itemView.findViewById(R.id.tv_table_capacity);
             tvTableStatus = itemView.findViewById(R.id.tv_table_status);
+
+            itemView.setOnClickListener(v -> {
+                int position = getAdapterPosition();
+                if (position != RecyclerView.NO_POSITION && listener != null) {
+                    listener.onTableClick(tables.get(position));
+                }
+            });
+        }
+
+        public void bind(Table table) {
+            tvTableNumber.setText("Стол №" + table.getNumber());
+            tvTableCapacity.setText(table.getCapacity() + " мест");
+            tvTableStatus.setText(getStatusText(table.getStatus()));
+
+            // Устанавливаем цвет в зависимости от статуса
+            int colorRes;
+            switch (table.getStatus()) {
+                case "free":
+                    colorRes = R.color.table_free;
+                    tvTableStatus.setTextColor(itemView.getContext().getColor(android.R.color.holo_green_dark));
+                    break;
+                case "occupied":
+                    colorRes = R.color.table_occupied;
+                    tvTableStatus.setTextColor(itemView.getContext().getColor(android.R.color.holo_red_dark));
+                    break;
+                case "reserved":
+                    colorRes = R.color.table_reserved;
+                    tvTableStatus.setTextColor(itemView.getContext().getColor(android.R.color.holo_orange_dark));
+                    break;
+                default:
+                    colorRes = android.R.color.white;
+                    tvTableStatus.setTextColor(itemView.getContext().getColor(android.R.color.darker_gray));
+            }
+
+            cardTable.setCardBackgroundColor(itemView.getContext().getColor(colorRes));
+        }
+
+        private String getStatusText(String status) {
+            switch (status) {
+                case "free": return "Свободен";
+                case "occupied": return "Занят";
+                case "reserved": return "Забронирован";
+                default: return "Неизвестно";
+            }
         }
     }
 }

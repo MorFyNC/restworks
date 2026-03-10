@@ -14,93 +14,205 @@ import java.util.List;
 public class TableMapViewModel extends AndroidViewModel {
 
     private TableRepository tableRepository;
-    private MutableLiveData<List<Table>> tablesLiveData = new MutableLiveData<>(new ArrayList<>());
+
+    // LiveData для списка столов
+    private MutableLiveData<List<Table>> tables = new MutableLiveData<>(new ArrayList<>());
+
+    // Состояние загрузки
     private MutableLiveData<Boolean> isLoading = new MutableLiveData<>(false);
+
+    // Сообщения об ошибках
+    private MutableLiveData<String> errorMessage = new MutableLiveData<>(null);
 
     private static final String TAG = "TableMapViewModel";
 
     public TableMapViewModel(@NonNull Application application) {
         super(application);
         tableRepository = new TableRepository(application);
-        loadTablesFromDatabase();
+        loadTables();
     }
 
+    // ============= ГЕТТЕРЫ =============
+
     public LiveData<List<Table>> getAllTables() {
-        return tablesLiveData;
+        return tables;
     }
 
     public LiveData<Boolean> getIsLoading() {
         return isLoading;
     }
 
+    public LiveData<String> getErrorMessage() {
+        return errorMessage;
+    }
+
+    // ============= ЗАГРУЗКА ДАННЫХ =============
+
     /**
-     * Загрузка столов из реальной базы данных
+     * Загрузка столов из репозитория
      */
-    private void loadTablesFromDatabase() {
+    public void loadTables() {
         isLoading.setValue(true);
-        Log.d(TAG, "Загрузка столов из БД...");
+        errorMessage.setValue(null);
 
-        tableRepository.getAllTables().observeForever(tables -> {
-            if (tables != null) {
-                Log.d(TAG, "Загружено столов: " + tables.size());
+        Log.d(TAG, "Загрузка столов...");
 
-                // Проверяем статусы
+        tableRepository.getAllTables().observeForever(tableList -> {
+            if (tableList != null) {
+                Log.d(TAG, "Загружено столов: " + tableList.size());
+
+                // Подсчитываем статусы для логирования
                 int free = 0, occupied = 0, reserved = 0;
-                for (Table table : tables) {
+                for (Table table : tableList) {
                     switch (table.getStatus()) {
                         case "free": free++; break;
                         case "occupied": occupied++; break;
                         case "reserved": reserved++; break;
                     }
                 }
-                Log.d(TAG, "Статусы: свободных=" + free + ", занятых=" + occupied +
-                        ", забронированных=" + reserved);
+                Log.d(TAG, "Статусы: свободных=" + free + ", занятых=" + occupied + ", забронированных=" + reserved);
 
-                tablesLiveData.setValue(tables);
+                tables.setValue(new ArrayList<>(tableList));
             } else {
-                Log.e(TAG, "Не удалось загрузить столы");
-                // Если нет данных, создаем пустой список
-                tablesLiveData.setValue(new ArrayList<>());
+                Log.e(TAG, "Ошибка загрузки столов: список null");
+                tables.setValue(new ArrayList<>());
             }
             isLoading.setValue(false);
         });
     }
 
+    /**
+     * Обновление списка столов
+     */
     public void refreshTables() {
-        // Просто обновляем данные из БД
-        loadTablesFromDatabase();
+        loadTables();
     }
 
+    // ============= ОБНОВЛЕНИЕ СТАТУСОВ =============
+
+    /**
+     * Обновление статуса стола
+     */
     public void updateTableStatus(int tableId, String status) {
         Log.d(TAG, "Обновление статуса стола " + tableId + " на " + status);
 
-        // Обновляем в репозитории
-        tableRepository.updateTableStatus(tableId, status, new TableRepository.OperationCallback() {
-            @Override
-            public void onSuccess() {
-                Log.d(TAG, "Статус стола " + tableId + " успешно обновлен");
-                // Перезагружаем данные после обновления
-                refreshTables();
+        List<Table> currentTables = tables.getValue();
+        if (currentTables != null) {
+            boolean found = false;
+            for (Table table : currentTables) {
+                if (table.getId() == tableId) {
+                    table.setStatus(status);
+                    found = true;
+                    break;
+                }
             }
 
-            @Override
-            public void onError(String error) {
-                Log.e(TAG, "Ошибка обновления статуса: " + error);
+            if (found) {
+                tables.setValue(new ArrayList<>(currentTables));
+
+                // Сохраняем в БД
+                tableRepository.updateTableStatus(tableId, status, new TableRepository.OperationCallback() {
+                    @Override
+                    public void onSuccess() {
+                        Log.d(TAG, "Статус стола " + tableId + " успешно обновлен в БД");
+                    }
+
+                    @Override
+                    public void onError(String error) {
+                        Log.e(TAG, "Ошибка обновления статуса в БД: " + error);
+                        errorMessage.setValue("Ошибка обновления статуса: " + error);
+                    }
+                });
             }
-        });
+        }
     }
 
-    public Table getTableById(int tableId) {
-        List<Table> tables = tablesLiveData.getValue();
-        if (tables != null) {
-            for (Table table : tables) {
-                if (table.getId() == tableId) {
-                    return table;
-                }
+    /**
+     * Освобождение стола
+     */
+    public void freeTable(int tableId) {
+        updateTableStatus(tableId, "free");
+    }
+
+    /**
+     * Занятие стола
+     */
+    public void occupyTable(int tableId) {
+        updateTableStatus(tableId, "occupied");
+    }
+
+    /**
+     * Бронирование стола
+     */
+    public void reserveTable(int tableId) {
+        updateTableStatus(tableId, "reserved");
+    }
+
+    // ============= СТАТИСТИКА =============
+
+    /**
+     * Получение количества свободных столов
+     */
+    public int getFreeTablesCount() {
+        List<Table> currentTables = tables.getValue();
+        if (currentTables == null) return 0;
+
+        int count = 0;
+        for (Table table : currentTables) {
+            if ("free".equals(table.getStatus())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Получение количества занятых столов
+     */
+    public int getOccupiedTablesCount() {
+        List<Table> currentTables = tables.getValue();
+        if (currentTables == null) return 0;
+
+        int count = 0;
+        for (Table table : currentTables) {
+            if ("occupied".equals(table.getStatus())) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Получение стола по номеру
+     */
+    public Table getTableByNumber(int tableNumber) {
+        List<Table> currentTables = tables.getValue();
+        if (currentTables == null) return null;
+
+        for (Table table : currentTables) {
+            if (table.getNumber() == tableNumber) {
+                return table;
             }
         }
         return null;
     }
+
+    /**
+     * Получение стола по ID
+     */
+    public Table getTableById(int tableId) {
+        List<Table> currentTables = tables.getValue();
+        if (currentTables == null) return null;
+
+        for (Table table : currentTables) {
+            if (table.getId() == tableId) {
+                return table;
+            }
+        }
+        return null;
+    }
+
+    // ============= ОЧИСТКА =============
 
     @Override
     protected void onCleared() {

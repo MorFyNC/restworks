@@ -11,6 +11,10 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavController;
+import androidx.navigation.NavGraph;
+import androidx.navigation.NavOptions;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.example.restworks.R;
@@ -23,6 +27,7 @@ import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.textfield.TextInputEditText;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -55,8 +60,63 @@ public class MenuFragment extends BaseFragment {
         setupViewModels();
         setupRecyclerView();
         loadData();
+
+        // Добавляем обработку кнопки "Назад"
+        setupBackPressHandler();
+        checkAndCloseOrderFragment();
     }
 
+    private void checkAndCloseOrderFragment() {
+        // Получаем текущий пункт назначения
+        if (navController.getCurrentBackStackEntry() != null) {
+            int currentDestinationId = navController.getCurrentBackStackEntry().getDestination().getId();
+
+            // Если мы в меню, а предыдущий фрагмент - заказ, удаляем его из стека
+            if (currentDestinationId == R.id.menuFragment) {
+                // Проверяем, есть ли в стеке фрагмент заказа
+                NavController navController = Navigation.findNavController(requireView());
+                NavGraph graph = navController.getGraph();
+
+                // Удаляем фрагмент заказа из стека, если он там есть
+                navController.popBackStack(R.id.orderFragment, true);
+                Log.d(TAG, "Фрагмент заказа удален из стека навигации");
+            }
+        }
+    }
+
+    /**
+     * Обработка кнопки "Назад"
+     */
+    private void setupBackPressHandler() {
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        // Проверяем, есть ли активный заказ
+                        if (orderViewModel.getCurrentTableId() != -1) {
+                            // Есть активный заказ - спрашиваем, перейти к нему
+                            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                                    .setTitle("Активный заказ")
+                                    .setMessage("У вас есть активный заказ для стола №" +
+                                            orderViewModel.getCurrentTableNumber() +
+                                            ". Хотите перейти к нему?")
+                                    .setPositiveButton("Перейти к заказу", (dialog, which) -> {
+                                        navController.navigate(R.id.orderFragment);
+                                    })
+                                    .setNegativeButton("Остаться в меню", (dialog, which) -> {
+                                        // Ничего не делаем, остаемся в меню
+                                    })
+                                    .setNeutralButton("На карту столов", (dialog, which) -> {
+                                        navController.popBackStack(R.id.tableMapFragment, false);
+                                    })
+                                    .show();
+                        } else {
+                            // Нет активного заказа - просто возвращаемся на карту столов
+                            navController.popBackStack(R.id.tableMapFragment, false);
+                        }
+                    }
+                });
+    }
     private void initViews(View view) {
         recyclerView = view.findViewById(R.id.recycler_menu);
         chipGroupCategories = view.findViewById(R.id.chip_group_categories);
@@ -71,7 +131,6 @@ public class MenuFragment extends BaseFragment {
         // Наблюдаем за списком блюд
         menuViewModel.getAllMenuItems().observe(getViewLifecycleOwner(), items -> {
             if (items != null) {
-                // Проверяем на дубликаты
                 List<MenuItem> uniqueItems = removeDuplicates(items);
                 currentMenuItems = uniqueItems;
                 updateMenuItemsList(uniqueItems);
@@ -99,7 +158,6 @@ public class MenuFragment extends BaseFragment {
         });
     }
 
-    // Удаление дубликатов из списка по ID
     private List<MenuItem> removeDuplicates(List<MenuItem> items) {
         Set<Integer> seenIds = new HashSet<>();
         List<MenuItem> uniqueItems = new ArrayList<>();
@@ -113,7 +171,6 @@ public class MenuFragment extends BaseFragment {
         return uniqueItems;
     }
 
-    // Удаление дубликатов из списка строк
     private List<String> removeDuplicatesString(List<String> items) {
         Set<String> seen = new HashSet<>();
         List<String> uniqueItems = new ArrayList<>();
@@ -131,7 +188,6 @@ public class MenuFragment extends BaseFragment {
         chipGroupCategories.removeAllViews();
 
         if (categories != null && !categories.isEmpty()) {
-            // Добавляем чип "Все" первым
             Chip chipAll = new Chip(requireContext());
             chipAll.setText("Все");
             chipAll.setCheckable(true);
@@ -143,7 +199,6 @@ public class MenuFragment extends BaseFragment {
             });
             chipGroupCategories.addView(chipAll);
 
-            // Добавляем чипы для каждой категории
             for (String category : categories) {
                 if (category != null && !category.isEmpty() && !"Все".equals(category)) {
                     Chip chip = new Chip(requireContext());
@@ -166,7 +221,6 @@ public class MenuFragment extends BaseFragment {
         }
 
         if ("Все".equals(category)) {
-            // Показываем все уникальные элементы
             adapter.submitList(new ArrayList<>(currentMenuItems));
         } else {
             List<MenuItem> filtered = new ArrayList<>();
@@ -200,95 +254,64 @@ public class MenuFragment extends BaseFragment {
 
     private void showAddToOrderDialog(MenuItem menuItem) {
         // Проверяем, есть ли активный заказ
-        if (orderViewModel.getCurrentTableNumber() == 0) {
-            Toast.makeText(requireContext(),
-                    "Сначала выберите стол на карте", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        try {
-            // Создаем диалог для выбора количества
-            LayoutInflater inflater = requireActivity().getLayoutInflater();
-            View dialogView = inflater.inflate(R.layout.dialog_add_to_order, null);
-
-            TextView tvItemName = dialogView.findViewById(R.id.tv_item_name);
-            TextView tvItemPrice = dialogView.findViewById(R.id.tv_item_price);
-            TextView tvQuantity = dialogView.findViewById(R.id.tv_quantity);
-            TextInputEditText etNotes = dialogView.findViewById(R.id.et_notes);
-
-            // Инициализируем кнопки с проверкой на null
-            com.google.android.material.button.MaterialButton btnDecrease =
-                    dialogView.findViewById(R.id.btn_decrease);
-            com.google.android.material.button.MaterialButton btnIncrease =
-                    dialogView.findViewById(R.id.btn_increase);
-
-            // Проверяем, что все view найдены
-            if (tvItemName == null || tvItemPrice == null || tvQuantity == null ||
-                    btnDecrease == null || btnIncrease == null) {
-                Log.e(TAG, "Ошибка: не найдены view в dialog_add_to_order.xml");
-                Toast.makeText(requireContext(), "Ошибка загрузки диалога", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            tvItemName.setText(menuItem.getName());
-            tvItemPrice.setText(String.format("%.2f руб.", menuItem.getPrice()));
-
-            final int[] quantity = {1};
-            tvQuantity.setText(String.valueOf(quantity[0]));
-
-            btnDecrease.setOnClickListener(v -> {
-                if (quantity[0] > 1) {
-                    quantity[0]--;
-                    tvQuantity.setText(String.valueOf(quantity[0]));
-                }
-            });
-
-            btnIncrease.setOnClickListener(v -> {
-                if (quantity[0] < 10) {
-                    quantity[0]++;
-                    tvQuantity.setText(String.valueOf(quantity[0]));
-                }
-            });
-
-            MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
-            builder.setTitle("Добавить в заказ")
-                    .setView(dialogView)
-                    .setPositiveButton("Добавить", (dialog, which) -> {
-                        String notes = etNotes.getText().toString().trim();
-
-                        orderViewModel.addItemWithQuantity(menuItem, quantity[0]);
-
-                        if (!notes.isEmpty()) {
-                            List<OrderItem> items = orderViewModel.getCurrentOrderItems().getValue();
-                            if (items != null && !items.isEmpty()) {
-                                OrderItem lastItem = items.get(items.size() - 1);
-                                lastItem.setNotes(notes);
-                            }
-                        }
-
-                        String message = String.format("%s x%d добавлено в заказ",
-                                menuItem.getName(), quantity[0]);
-                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-
-                        showGoToOrderHint();
+        if (orderViewModel.getCurrentTableId() == -1) {
+            // Нет активного заказа - предложим выбрать стол
+            new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                    .setTitle("Нет активного заказа")
+                    .setMessage("Сначала выберите стол на карте")
+                    .setPositiveButton("Перейти к столам", (dialog, which) -> {
+                        // При переходе на карту столов очищаем стек
+                        navController.popBackStack(R.id.tableMapFragment, false);
                     })
                     .setNegativeButton("Отмена", null)
                     .show();
-
-        } catch (Exception e) {
-            Log.e(TAG, "Ошибка в showAddToOrderDialog", e);
-            Toast.makeText(requireContext(), "Ошибка: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            return;
         }
-    }
 
-    private void showGoToOrderHint() {
-        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(requireContext());
-        builder.setTitle("Товар добавлен")
-                .setMessage("Перейти к оформлению заказа?")
-                .setPositiveButton("Перейти", (dialog, which) -> {
-                    navController.navigate(R.id.orderFragment);
+        // Создаем диалог с выбором количества
+        View dialogView = getLayoutInflater().inflate(R.layout.dialog_quantity, null);
+        TextInputEditText etQuantity = dialogView.findViewById(R.id.et_quantity);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Добавить в заказ")
+                .setMessage("Добавить \"" + menuItem.getName() + "\" в заказ для стола №" +
+                        orderViewModel.getCurrentTableNumber() + "?")
+                .setView(dialogView)
+                .setPositiveButton("Добавить", (dialog, which) -> {
+                    int quantity = 1;
+                    try {
+                        String qtyStr = etQuantity.getText().toString().trim();
+                        if (!qtyStr.isEmpty()) {
+                            quantity = Integer.parseInt(qtyStr);
+                            if (quantity <= 0) quantity = 1;
+                        }
+                    } catch (NumberFormatException e) {
+                        quantity = 1;
+                    }
+
+                    orderViewModel.addItemWithQuantity(menuItem, quantity);
+
+                    Toast.makeText(requireContext(),
+                            "Блюдо добавлено в заказ (" + quantity + " шт.)",
+                            Toast.LENGTH_SHORT).show();
+
+                    // Спрашиваем, остаться в меню или перейти к заказу
+                    new MaterialAlertDialogBuilder(requireContext())
+                            .setTitle("Блюдо добавлено")
+                            .setMessage("Перейти к оформлению заказа?")
+                            .setPositiveButton("Да", (dialog2, which2) -> {
+                                // При переходе к заказу очищаем стек меню
+                                NavOptions navOptions = new NavOptions.Builder()
+                                        .setPopUpTo(R.id.menuFragment, true)
+                                        .build();
+                                navController.navigate(R.id.orderFragment, null, navOptions);
+                            })
+                            .setNegativeButton("Нет", (dialog2, which2) -> {
+                                // Остаемся в меню
+                            })
+                            .show();
                 })
-                .setNegativeButton("Продолжить выбор", null)
+                .setNegativeButton("Отмена", null)
                 .show();
     }
 
